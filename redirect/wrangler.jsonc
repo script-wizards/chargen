@@ -1,0 +1,8 @@
+// chargen.scriptwizards.org was the Go server on Railway; the page now lives at scriptwizards.org/chargen/
+{
+  "name": "chargen-redirect",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "chargen.scriptwizards.org", "custom_domain": true }],
+  "workers_dev": false
+}
