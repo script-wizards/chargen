@@ -417,7 +417,6 @@ function lift(el, grip, x, y) {
     drop() {
       el.remove()
       const let_go = hand.stop()
-      if (let_go.thrown) return bin(sheet, c, let_go.dir, let_go.rot)
       if (narrow.matches) return intoList(sheet, c)
       renderPile()
       toTray(sheet, c, let_go)
