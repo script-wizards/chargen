@@ -1,0 +1,370 @@
+import { generate, freshCode, decode, encode, classes } from './gen.js'
+import { compose, toHTML, header, tag } from './sheet.js'
+import { sound } from './sound.js'
+
+const $ = (s) => document.querySelector(s)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const narrow = matchMedia('screen and (max-width: 899px)')
+const state = { system: 'ose', cls: 'random', hanging: null, log: [] }
+const tray = () => state.log.filter((c) => c !== state.hanging)
+const made = new Map()
+const byCode = (code) => {
+  const n = decode(code ?? '')
+  if (n === null) return null
+  const key = encode(n)
+  if (!made.has(key)) made.set(key, generate(key))
+  return made.get(key)
+}
+const sheetWidth = () => (narrow.matches ? 40 : 64)
+const link = (c) => `${location.origin}${location.pathname}?sheet=${c.code}`
+const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7)
+
+
+function setTick(b, on) {
+  b.textContent = on ? '■' : '□'
+  b.setAttribute('aria-checked', String(on))
+}
+
+function wireTicks(el, c) {
+  const boxes = [...el.querySelectorAll('.box')]
+  const key = `chargen:${c.code}`
+  const saved = JSON.parse(localStorage.getItem(key) ?? '[]')
+  boxes.forEach((b, i) => setTick(b, saved.includes(i)))
+  const save = () => localStorage.setItem(key, JSON.stringify(boxes.flatMap((b, i) => (b.getAttribute('aria-checked') === 'true' ? [i] : []))))
+  const tracks = Map.groupBy(boxes, (b) => b.dataset.track)
+  for (const group of tracks.values()) group[0].tabIndex = 0
+  for (const b of boxes) {
+    const toggle = () => (setTick(b, b.getAttribute('aria-checked') !== 'true'), save())
+    b.addEventListener('click', toggle)
+    b.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') return e.preventDefault(), toggle()
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key]
+      if (!step) return
+      e.preventDefault()
+      const group = tracks.get(b.dataset.track)
+      const next = group[Math.max(0, Math.min(group.length - 1, step === Infinity ? group.length - 1 : step === -Infinity ? 0 : group.indexOf(b) + step))]
+      group.forEach((x) => (x.tabIndex = x === next ? 0 : -1))
+      next.focus()
+    })
+  }
+}
+
+function cardEl(c, width) {
+  const el = document.createElement('article')
+  el.className = 'card'
+  el.setAttribute('aria-label', `${header(c)}, sheet ${tag(c)}`)
+  el.innerHTML = `<pre class="sheet">${toHTML(compose(c, width))}</pre>`
+  return el
+}
+
+function pick() {
+  return byCode(freshCode(state.cls))
+}
+
+function renderKeys() {
+  document.querySelectorAll('[data-system]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.system === state.system)))
+  const off = state.system === 'cairn'
+  $('#keys').innerHTML = classes
+    .filter((k) => k !== 'random')
+    .map((k) => `<button type="button" class="key" data-cls="${k}" aria-pressed="${!off && k === state.cls}"${off ? ' disabled' : ''}>${k}</button>`)
+    .join('')
+}
+
+
+
+function renderPile() {
+  $('#pile').innerHTML = ''
+  const cards = tray().slice(-7)
+  cards.forEach((c, i) => (c.depth = cards.length - 1 - i))
+  for (const c of narrow.matches ? cards.reverse() : cards) {
+    const h = hash(c.code)
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = narrow.matches ? 'card stub' : 'card'
+    b.dataset.code = c.code
+    b.style.cssText = `--x:${(h % 13) - 6}px;--y:${10 + c.depth * 5 + ((h >> 4) % 3)}px;--r:${(((h >> 8) % 7) - 3) * 0.4}deg;--i:${c.depth}`
+    b.setAttribute('aria-label', `bring back ${header(c)}`)
+    const lines = compose(c, narrow.matches ? 40 : 64)
+    b.innerHTML = `<pre class="sheet">${toHTML(narrow.matches ? lines.slice(0, 1) : lines, { interactive: false })}</pre>`
+    $('#pile').append(b)
+  }
+}
+
+const RESTING = 'brightness(.55) saturate(.6)'
+
+function restingBox(pc) {
+  return { left: pc.offsetLeft, top: pc.offsetTop, w: pc.offsetWidth, h: pc.offsetHeight, rest: getComputedStyle(pc).transform }
+}
+
+function fly(c, box, r, intoTray) {
+  const tr = $('.tray').getBoundingClientRect()
+  $('.tray').style.setProperty('--reach', `${tr.top - $('#feed').getBoundingClientRect().top}px`)
+  const ghost = document.createElement('div')
+  ghost.className = 'card falling'
+  ghost.innerHTML = `<pre class="sheet">${toHTML(compose(c, 64), { interactive: false })}</pre>`
+  Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.w}px` })
+  const dx = r.left - tr.left - box.left
+  const dy = r.top - tr.top - box.top
+  const rest = box.rest === 'none' ? '' : box.rest
+  const lit = 'brightness(1) saturate(1)'
+  const frames = intoTray
+    ? [
+        { transform: `translate(${dx}px, ${dy}px)`, filter: lit },
+        { transform: `translate(${dx}px, ${dy + 5}px) rotate(-1.6deg)`, filter: lit, offset: 0.16, easing: 'cubic-bezier(.55, 0, 1, .45)' },
+        { transform: `${rest} translateY(7px)`, filter: lit, offset: 0.74, easing: 'cubic-bezier(.2, .6, .35, 1)' },
+        { transform: `${rest} translateY(-2px)`, offset: 0.88 },
+        { transform: rest || 'none', filter: RESTING },
+      ]
+    : [
+        { transform: rest || 'none', filter: RESTING },
+        { transform: `${rest} translateY(-10px)`, filter: lit, offset: 0.25, easing: 'cubic-bezier(.3, 0, .2, 1)' },
+        { transform: `translate(${dx}px, ${dy}px)`, filter: lit },
+      ]
+  $('.tray').append(ghost)
+  return ghost
+    .animate(frames, { duration: intoTray ? 620 : 340, easing: 'linear', fill: 'forwards' })
+    .finished.then(() => ghost.remove())
+}
+
+function tear(next = null) {
+  const el = $('#feed .card')
+  const c = state.hanging
+  state.hanging = next
+  if (!next) transport()
+  if (!el || !c) return renderPile()
+  sound.tear()
+  const r = el.getBoundingClientRect()
+  el.remove()
+  renderPile()
+  if (reduced.matches || narrow.matches) return
+  const pc = $(`#pile [data-code="${c.code}"]`)
+  if (!pc) return
+  pc.style.visibility = 'hidden'
+  fly(c, restingBox(pc), r, true).then(() => {
+    pc.style.visibility = ''
+    sound.land()
+  })
+}
+
+function hang(c, push) {
+  const el = cardEl(c, sheetWidth())
+  el.classList.add('hanging')
+  $('#feed').replaceChildren(el)
+  state.hanging = c
+  wireTicks(el, c)
+  wireHold(el)
+  if (new URLSearchParams(location.search).get('sheet') !== c.code) history[push ? 'pushState' : 'replaceState'](null, '', `?sheet=${c.code}`)
+  $('#status').textContent = `${header(c)}, sheet ${tag(c)}`
+  display(tag(c))
+  $('#sub').textContent = c.system === 'cairn' ? c.background.toLowerCase() : `${c.cls} ${c.level}`
+  $('#sublabel').textContent = c.system === 'cairn' ? 'background' : 'class'
+  const digits = String(state.log.length).padStart(3, '0')
+  document.querySelectorAll('#count .wheel').forEach((w, k) => w.style.setProperty('--d', digits[k]))
+  state.cursor = state.log.indexOf(c)
+  transport()
+  return el
+}
+
+const settle = (el) => el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(.6deg)' }, { transform: 'rotate(-.25deg)' }, { transform: 'rotate(0)' }], { duration: 420, easing: 'ease-out' })
+
+async function feed(c, push = true) {
+  const el = hang(c, push)
+  if (reduced.matches) return
+  const lines = el.querySelectorAll('.ln').length + 2
+  const step = 0.011
+  sound.feed(lines, step)
+  $('#roll').classList.add('printing')
+  setTimeout(() => $('#roll').classList.remove('printing'), lines * step * 1000 + 420)
+  await el.animate([{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], { duration: lines * step * 1000, easing: `steps(${lines}, end)` }).finished
+  settle(el)
+}
+
+function recall(c, pc = $(`#pile [data-code="${c.code}"]`), push = true) {
+  if (!c || c === state.hanging) return
+  $('#feed .card')?.getAnimations().forEach((a) => a.finish())
+  if (c.system !== state.system) (state.system = c.system), renderKeys()
+  const box = pc && !reduced.matches && !narrow.matches ? restingBox(pc) : null
+  tear(c)
+  const el = hang(c, push)
+  if (!box) return
+  sound.slide()
+  el.style.visibility = 'hidden'
+  fly(c, box, el.getBoundingClientRect(), false).then(() => {
+    el.style.visibility = ''
+    settle(el)
+  })
+}
+
+const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789'
+let scramble = 0
+
+function display(code) {
+  clearInterval(scramble)
+  const out = $('#readout')
+  if (reduced.matches) return void (out.textContent = code)
+  let n = 0
+  scramble = setInterval(() => {
+    n++
+    out.textContent = [...code].map((ch, i) => (ch === '-' || i < n - 2 ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join('')
+    if (n > code.length + 2) clearInterval(scramble), (out.textContent = code)
+  }, 24)
+}
+
+let rolling = 0
+
+async function roll(c = pick(), push = true) {
+  press($('#roll'))
+  const id = ++rolling
+  $('#feed .card')?.getAnimations().forEach((a) => a.finish())
+  const ripping = Boolean($('#feed .card'))
+  state.log = [...state.log.filter((x) => x !== c), c]
+  tear(c)
+  if (ripping && !reduced.matches) await new Promise((r) => setTimeout(r, 300))
+  if (id === rolling) return feed(c, push)
+}
+
+function flipTarget(dir) {
+  const i = state.cursor ?? -1
+  if (state.hanging) return state.log[i + dir]
+  return state.log[i + dir] ?? (dir < 0 ? state.log[i] : undefined)
+}
+
+function transport() {
+  $('#rew').disabled = !flipTarget(-1)
+  $('#ff').disabled = !flipTarget(1)
+}
+
+function flip(dir) {
+  const c = flipTarget(dir)
+  if (!c) return
+  press($(dir < 0 ? '#rew' : '#ff'))
+  recall(c, undefined, false)
+}
+
+function press(b) {
+  b.classList.add('down')
+  setTimeout(() => b.classList.remove('down'), 110)
+}
+
+function wireHold(el) {
+  let start = null
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.box')) return
+    start = { x: e.clientX, y: e.clientY }
+    el.setPointerCapture(e.pointerId)
+    el.classList.add('held')
+  })
+  el.addEventListener('pointermove', (e) => {
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = Math.max(-8, e.clientY - start.y)
+    el.style.setProperty('--dx', `${dx * 0.6}px`)
+    el.style.setProperty('--dy', `${dy * 0.5}px`)
+    el.style.setProperty('--dr', `${-dx / 40}deg`)
+  })
+  const release = (e) => {
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    start = null
+    el.classList.remove('held')
+    el.style.removeProperty('--dx')
+    el.style.removeProperty('--dy')
+    el.style.removeProperty('--dr')
+    if (dy > 110 || Math.abs(dx) > 170) tear()
+  }
+  el.addEventListener('pointerup', release)
+  el.addEventListener('pointercancel', release)
+}
+
+function printCards(per) {
+  const first = state.hanging ?? tray().at(-1)
+  if (!first) return
+  const others = tray().reverse().filter((d) => d.system === first.system && d !== first)
+  const extra = Array.from({ length: per }, () => generate(freshCode(state.cls)))
+  const cards = [first, ...others, ...extra].slice(0, per)
+  const width = (c) => (per === 4 && c.system === 'ose' ? 40 : 64)
+  $('#printout').dataset.per = per
+  $('#printout').classList.toggle('tight', per === 2 && cards.some((c) => compose(c, 64).length > 28))
+  $('#printout').innerHTML = `<div class="page">${cards.map((c) => `<div class="cut"><pre class="sheet w${width(c)}">${toHTML(compose(c, width(c)), { interactive: false })}</pre></div>`).join('')}</div>`
+  window.print()
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button')
+  if (!t) return
+  if (t.classList.contains('key') || t.dataset.system) sound.key()
+  if (t.dataset.system && t.dataset.system !== state.system) {
+    state.system = t.dataset.system
+    renderKeys()
+  } else if (t.dataset.cls) {
+    state.cls = state.cls === t.dataset.cls ? 'random' : t.dataset.cls
+    renderKeys()
+  } else if (t.dataset.code) recall(byCode(t.dataset.code), t)
+  else if (t.id === 'rew') flip(-1)
+  else if (t.id === 'ff') flip(1)
+  else if (t.dataset.print) printCards(Number(t.dataset.print))
+})
+$('#roll').addEventListener('click', () => roll())
+async function copyText(text) {
+  if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(text)
+  const t = Object.assign(document.createElement('textarea'), { value: text })
+  t.style.cssText = 'position:fixed;opacity:0'
+  document.body.append(t)
+  t.select()
+  const ok = document.execCommand('copy')
+  t.remove()
+  if (!ok) throw new Error('copy refused')
+}
+
+$('#copy').addEventListener('click', async (e) => {
+  const b = e.currentTarget
+  const c = state.hanging ?? tray().at(-1)
+  if (!c) return
+  try {
+    await copyText(link(c))
+    b.classList.add('ack')
+    $('#readout').textContent = 'COPIED'
+    $('#status').textContent = 'link copied'
+    setTimeout(() => {
+      b.classList.remove('ack')
+      if (state.hanging) $('#readout').textContent = tag(state.hanging)
+    }, 1400)
+  } catch {
+    $('#status').textContent = `copy failed, the link is ${link(c)}`
+  }
+})
+$('#mute').addEventListener('click', (e) => {
+  sound.on = !sound.on
+  localStorage.setItem('chargen:sound', sound.on ? 'on' : 'off')
+  e.currentTarget.setAttribute('aria-pressed', String(!sound.on))
+})
+$('#mute').setAttribute('aria-pressed', String(!sound.on))
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+  if (e.key === 'r') roll()
+  if (!e.defaultPrevented && (e.key === 'ArrowLeft' || e.key === '[')) flip(-1)
+  if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === ']')) flip(1)
+  if (e.key === 'p') (e.preventDefault(), printCards(2))
+})
+let wheelAt = 0
+$('.tray').addEventListener('wheel', (e) => {
+  e.preventDefault()
+  if (performance.now() - wheelAt < 160 || Math.abs(e.deltaY) < 4) return
+  wheelAt = performance.now()
+  flip(e.deltaY > 0 ? -1 : 1)
+}, { passive: false })
+narrow.addEventListener('change', () => (renderPile(), state.hanging && hang(state.hanging, false)))
+addEventListener('popstate', () => {
+  const c = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
+  if (!c || c === state.hanging || c.system !== state.system) return
+  recall(c, undefined, false)
+})
+
+document.documentElement.style.setProperty('--rows', String(Math.max(...classes.flatMap((k) => Array.from({ length: 12 }, () => compose(generate(freshCode(k)), 64).length))) + 1))
+const sheetParam = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
+const fromURL = sheetParam?.system === state.system ? sheetParam : null
+renderKeys()
+const first = fromURL ?? pick()
+state.log.push(first)
+feed(first, false)
