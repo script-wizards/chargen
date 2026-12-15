@@ -202,6 +202,7 @@ async function feed(c, push = true) {
 }
 
 function recall(c, pc = $(`#pile [data-code="${c.code}"]`), push = true) {
+  if (floating) floating.back(), (pc = $(`#pile [data-code="${c.code}"]`))
   if (!c || c === state.hanging) return
   $('#feed .card')?.getAnimations().forEach((a) => a.finish())
   if (c.system !== state.system) (state.system = c.system), renderKeys()
@@ -417,6 +418,8 @@ function lift(el, grip, x, y) {
     drop() {
       el.remove()
       const let_go = hand.stop()
+      state.log = [...state.log.filter((x) => x !== c), c]
+      state.cursor = state.log.length - 1
       if (narrow.matches) return intoList(sheet, c)
       renderPile()
       toTray(sheet, c, let_go)
@@ -427,8 +430,8 @@ function lift(el, grip, x, y) {
 // a loose sheet set down over the machine drops into its place in the tray
 function toTray(sheet, c, { at, rot }) {
   const pc = $(`#pile [data-code="${c.code}"]`)
+  if (!pc) return sheet.animate([{}, { transform: 'translateY(60px)', opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.finally(() => sheet.remove())
   sheet.remove()
-  if (!pc) return
   pc.style.visibility = 'hidden'
   fly(c, restingBox(pc), at, true, rot).then(() => {
     pc.style.visibility = ''
@@ -547,6 +550,7 @@ function intoList(sheet, c) {
   const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect().top]))
   const from = sheet.getBoundingClientRect()
   renderPile()
+  if (!$(`#pile [data-code="${c.code}"]`)) return sheet.remove()
   const ease = { duration: 420, easing: 'cubic-bezier(.2, .7, .2, 1)' }
   for (const b of document.querySelectorAll('#pile .card')) {
     const to = b.getBoundingClientRect()
