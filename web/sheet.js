@@ -143,11 +143,11 @@ function oseWide(c) {
   if (c.spells) {
     const sp = [0, 39, w - 1]
     s.open(sp, { 0: 'SPELLS', 39: 'XP' })
-    s.rows([`slots ${ticks(c.spells.slots)}  book: ${v(c.spells.book)}`, `${v(0)} / ${c.xpNext}`])
+    s.rows([`slots ${ticks(c.spells.slots)}  book: ${v(c.spells.book)}`, `______ / ${c.xpNext}`])
     s.rows(['memorized ______________', `bonus ${v(c.xpBonus)}`])
   } else {
     s.open([0, 39, w - 1], { 0: 'XP', 39: 'LEVEL 2' })
-    s.rows([`${v(0)} / ${c.xpNext}   bonus ${v(c.xpBonus)}`, 'hp ___  date ______'])
+    s.rows([`______ / ${c.xpNext}   bonus ${v(c.xpBonus)}`, 'hp ___  date ______'])
   }
   const kt = [0, 39, w - 1]
   s.open(kt, { 0: 'KIT', 39: 'USED UP' })
@@ -155,7 +155,7 @@ function oseWide(c) {
     `torches ${ticks(6)}`,
     `rations ${ticks(7)}`,
     ...c.used.flatMap(([n, k]) => tracks(n, k, 22)),
-    `gold ${v(c.gold)} gp`,
+    `gold ______  ¦start ${c.gold}¦`,
   ]
   const kit = [...c.kit.map(v), 'backpack, tinder box, waterskin']
   for (let i = 0; i < Math.max(kit.length, used.length); i++) s.rows([kit[i] ?? '', used[i] ?? ''])
@@ -193,7 +193,7 @@ function oseNarrow(c) {
   for (const k of c.kit) s.text(v(k))
   s.rows([`torches ${ticks(6)}`], [`rations ${ticks(7)}`])
   for (const [n, k] of c.used) for (const l of tracks(n, k, 37)) s.rows([l])
-  s.rows([`gold ${v(c.gold)} gp   xp ${v(0)} / ${c.xpNext}`])
+  s.rows([`gold ____ ¦start ${c.gold}¦  xp ____ / ${c.xpNext}`])
   return s.close(MARK)
 }
 
