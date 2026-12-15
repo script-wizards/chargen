@@ -231,12 +231,45 @@ function display(code) {
 
 let rolling = 0
 
+// on a phone the earlier sheets are a list under the feed: the old sheet slides down into its place at the top of
+// the list and the list moves down with it, instead of the page jumping when the new one prints
+function slideDown(change) {
+  const old = $('#feed .card')
+  const code = state.hanging?.code
+  const from = old.getBoundingClientRect()
+  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect().top]))
+  const ghost = old.cloneNode(true)
+  change()
+  const bay = $('.bay').getBoundingClientRect()
+  const ease = { duration: 460, easing: 'cubic-bezier(.2, .7, .2, 1)' }
+  for (const b of document.querySelectorAll('#pile .card')) {
+    const to = b.getBoundingClientRect()
+    if (b.dataset.code === code) {
+      ghost.className = 'card leaving'
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.style.cssText = `left:${from.left - bay.left}px;top:${from.top - bay.top}px;width:${from.width}px`
+      $('.bay').append(ghost)
+      b.style.visibility = 'hidden'
+      ghost.animate([
+        { transform: 'none', clipPath: 'inset(0)' },
+        { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)`, clipPath: `inset(0 0 ${Math.max(0, from.height - to.height)}px 0)`, opacity: 0.7 },
+      ], ease).finished.finally(() => {
+        ghost.remove()
+        b.style.visibility = ''
+      })
+    } else if (before.has(b.dataset.code)) {
+      b.animate([{ transform: `translateY(${before.get(b.dataset.code) - to.top}px)` }, { transform: 'none' }], ease)
+    }
+  }
+}
+
 async function roll(c = pick(), push = true) {
   press($('#roll'))
   const id = ++rolling
   $('#feed .card')?.getAnimations().forEach((a) => a.finish())
   const ripping = Boolean($('#feed .card'))
   state.log = [...state.log.filter((x) => x !== c), c]
+  if (ripping && narrow.matches && !reduced.matches) return slideDown(() => (tear(c), feed(c, push)))
   tear(c)
   if (ripping && !reduced.matches) await new Promise((r) => setTimeout(r, 300))
   if (id === rolling) return feed(c, push)

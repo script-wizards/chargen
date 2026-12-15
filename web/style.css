@@ -172,6 +172,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .tray:hover .card, .tray:focus-within .card { transform: translateY(calc(var(--i) * -46px - 8px)) rotate(calc(var(--r) * .5)); filter: brightness(.7) saturate(.8); }
 .tray .card:hover, .tray .card:focus-visible { filter: brightness(1) saturate(1); transform: translateY(calc(var(--i) * -46px - 16px)); outline: none; }
+.leaving { position: absolute; z-index: 2; margin: 0; pointer-events: none; transform-origin: 50% 0; }
 .falling { position: absolute; z-index: 5; margin: 0; pointer-events: none; font-size: var(--w); transform-origin: 50% 0; }
 .pile .card, .falling { -webkit-mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.6px) 0 0 / 7px 6px repeat-x, linear-gradient(#000, #000) 0 5px / 100% 100% no-repeat; mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.6px) 0 0 / 7px 6px repeat-x, linear-gradient(#000, #000) 0 5px / 100% 100% no-repeat; }
 .print { display: none; }
@@ -184,8 +185,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .deck { grid-column: 1 / -1; }
 }
 @media screen and (max-width: 899px) {
-  :root { --w: round(down, calc((100vw - 34px) / 21.4), 1px); }
-  body { overflow: auto; }
+  :root { --w: round(down, calc((100vw - 40px) / 22.8), 1px); }
+  body { overflow: auto; overflow-anchor: none; }
   .desk { padding: 8px 8px 0; min-height: 100svh; }
   .cabinet { height: auto; min-height: calc(100svh - 8px); padding: 6px 6px 0; }
   .cabinet::after { display: none; }
@@ -215,6 +216,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .pile { position: static; display: flex; flex-direction: column; gap: 6px; padding-bottom: 30px; }
   .pile .card.stub { position: static; transform: none; filter: none; font-size: var(--w); padding: .5em .7em .6em; color: var(--paper-mut); opacity: .7; mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; -webkit-mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; }
   .pile .card.stub:hover, .pile .card.stub:focus-visible { transform: none; opacity: 1; }
+}
+
+@media screen and (max-width: 420px) {
+  .keys { grid-template-columns: repeat(3, 1fr); grid-auto-flow: dense; }
+  .keys [data-cls="magic-user"] { grid-column: span 3; }
 }
 
 @media print {
