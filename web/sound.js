@@ -1,13 +1,20 @@
 export const sound = {
-  on: localStorage.getItem('chargen:sound') !== 'off',
+  on: (() => {
+    try {
+      return localStorage.getItem('chargen:sound') !== 'off'
+    } catch {
+      return true
+    }
+  })(),
   ctx: null,
   buf: null,
   ready() {
     if (!this.on) return false
-    if (!this.ctx && !navigator.userActivation?.hasBeenActive) return false
+    const act = navigator.userActivation
+    if (!this.ctx && act && !act.hasBeenActive) return false
     this.ctx ??= new AudioContext()
     if (this.ctx.state !== 'running') {
-      if (!navigator.userActivation?.isActive) return false
+      if (act && !act.isActive) return false
       this.ctx.resume()
     }
     if (!this.buf) {

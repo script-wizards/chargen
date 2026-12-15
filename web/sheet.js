@@ -124,7 +124,7 @@ function oseWide(c) {
     [`INT ${sc(c.int)} ${v(sign(m.int))}  ${c.notes.int}`, `¦1d${c.hd}${sign(m.con)}¦`, c.ac.worn ? `worn ${v(c.ac.worn)}` : 'worn ____'],
     [`WIS ${sc(c.wis)} ${v(sign(m.wis))}  ${c.notes.wis}`, '', c.ac.worn ? `¦${c.ac.what}¦` : ''],
     [`DEX ${sc(c.dex)} ${v(sign(m.dex))}  ${c.notes.dex}`, 'now ______', ''],
-    [`CON ${sc(c.con)} ${v(sign(m.con))}  ${c.notes.con}`, '', `init ${v(sign(m.dex))}`],
+    [`CON ${sc(c.con)} ${v(sign(m.con))}  ${c.notes.con}`, '', `init ${v(sign(m.dex + quick(c)))}`],
     [`CHA ${sc(c.cha)} ${v(sign(m.cha))}  ${c.notes.cha}`, '', ''],
   )
   s.open(e, { 0: 'SAVES' })
@@ -133,7 +133,7 @@ function oseWide(c) {
   const at = [0, 33, w - 1]
   s.open(at, { 0: 'ATTACK', 33: 'MOVE' })
   s.rows(
-    [`THAC0 ${v(19)}  melee ${v(sign(m.str))}  missile ${v(sign(m.dex))}`, `${v(move(c))}'  encounter ${move(c) / 3}'`],
+    [`THAC0 ${v(19)}  melee ${v(sign(m.str))}  missile ${v(sign(m.dex + quick(c)))}`, `${v(move(c))}'  encounter ${move(c) / 3}'`],
     [c.attackNote ?? '', `${move(c) / 5} miles a day`],
   )
   s.open(e, { 0: c.cls.toUpperCase() })
@@ -182,7 +182,7 @@ function oseNarrow(c) {
   s.rows(
     [`death ${v(sv.d)}  wand ${v(sv.w)}`, `THAC0 ${v(19)}`],
     [`para ${v(sv.p)}  breath ${v(sv.b)}`, `melee ${v(sign(m.str))}`],
-    [`spells ${v(sv.s)}`, `missile ${v(sign(m.dex))}`],
+    [`spells ${v(sv.s)}`, `missile ${v(sign(m.dex + quick(c)))}`],
   )
   s.open(e, { 0: c.cls.toUpperCase() })
   for (const a of c.abilities) s.text(clause(a))
@@ -227,6 +227,8 @@ function cairn(c, w) {
 }
 
 export const tag = (c) => (/^[0-9A-Z]{6}$/.test(c.code) ? `${c.code.slice(0, 3)}-${c.code.slice(3)}` : c.code)
+
+const quick = (c) => (c.cls === 'halfling' ? 1 : 0)
 
 export function move(c) {
   const what = c.ac?.worn ? c.ac.what : ''

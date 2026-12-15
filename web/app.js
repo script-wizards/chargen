@@ -25,12 +25,27 @@ function setTick(b, on) {
   b.setAttribute('aria-checked', String(on))
 }
 
+function stored(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+function keep(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {}
+}
+
 function wireTicks(el, c) {
   const boxes = [...el.querySelectorAll('.box')]
   const key = `chargen:${c.code}`
-  const saved = JSON.parse(localStorage.getItem(key) ?? '[]')
+  const saved = stored(key)
   boxes.forEach((b, i) => setTick(b, saved.includes(i)))
-  const save = () => localStorage.setItem(key, JSON.stringify(boxes.flatMap((b, i) => (b.getAttribute('aria-checked') === 'true' ? [i] : []))))
+  const save = () => keep(key, JSON.stringify(boxes.flatMap((b, i) => (b.getAttribute('aria-checked') === 'true' ? [i] : []))))
   const tracks = Map.groupBy(boxes, (b) => b.dataset.track)
   for (const group of tracks.values()) group[0].tabIndex = 0
   for (const b of boxes) {
@@ -133,6 +148,7 @@ function tear(next = null) {
   if (!next) transport()
   if (!el || !c) return renderPile()
   sound.tear()
+  el.getAnimations().forEach((a) => a.finish())
   const r = el.getBoundingClientRect()
   el.remove()
   renderPile()
@@ -175,8 +191,8 @@ async function feed(c, push = true) {
   sound.feed(lines, step)
   $('#roll').classList.add('printing')
   setTimeout(() => $('#roll').classList.remove('printing'), lines * step * 1000 + 420)
-  await el.animate([{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], { duration: lines * step * 1000, easing: `steps(${lines}, end)` }).finished
-  settle(el)
+  const done = await el.animate([{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }], { duration: lines * step * 1000, easing: `steps(${lines}, end)` }).finished.then(() => true, () => false)
+  if (done && el.isConnected) settle(el)
 }
 
 function recall(c, pc = $(`#pile [data-code="${c.code}"]`), push = true) {
@@ -198,8 +214,11 @@ function recall(c, pc = $(`#pile [data-code="${c.code}"]`), push = true) {
 const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789'
 let scramble = 0
 
+let acking = 0
+
 function display(code) {
   clearInterval(scramble)
+  if (acking) return
   const out = $('#readout')
   if (reduced.matches) return void (out.textContent = code)
   let n = 0
@@ -324,11 +343,14 @@ $('#copy').addEventListener('click', async (e) => {
   try {
     await copyText(link(c))
     b.classList.add('ack')
+    clearInterval(scramble)
+    clearTimeout(acking)
     $('#readout').textContent = 'COPIED'
     $('#status').textContent = 'link copied'
-    setTimeout(() => {
+    acking = setTimeout(() => {
+      acking = 0
       b.classList.remove('ack')
-      if (state.hanging) $('#readout').textContent = tag(state.hanging)
+      if (state.hanging) display(tag(state.hanging))
     }, 1400)
   } catch {
     $('#status').textContent = `copy failed, the link is ${link(c)}`
@@ -336,7 +358,7 @@ $('#copy').addEventListener('click', async (e) => {
 })
 $('#mute').addEventListener('click', (e) => {
   sound.on = !sound.on
-  localStorage.setItem('chargen:sound', sound.on ? 'on' : 'off')
+  keep('chargen:sound', sound.on ? 'on' : 'off')
   e.currentTarget.setAttribute('aria-pressed', String(!sound.on))
 })
 $('#mute').setAttribute('aria-pressed', String(!sound.on))
