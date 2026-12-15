@@ -184,6 +184,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .leaving { position: absolute; z-index: 2; margin: 0; pointer-events: none; transform-origin: 50% 0; }
 .falling { position: absolute; z-index: 5; margin: 0; pointer-events: none; font-size: var(--w); transform-origin: 50% 0; }
 .loose { position: fixed; z-index: 60; margin: 0; pointer-events: none; font-size: var(--w); box-shadow: 0 2px 3px rgb(0 0 0 / .3), 0 30px 50px -16px rgb(0 0 0 / .85); }
+.scrim { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .55); animation: dim .3s ease-out; }
+.scrim.gone { opacity: 0; transition: opacity .3s; }
+@keyframes dim { from { opacity: 0; } }
+.floating { pointer-events: auto; cursor: grab; touch-action: none; outline: none; }
+.floating.carried { cursor: grabbing; }
 .pile .card, .falling, .loose { -webkit-mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.6px) 0 0 / 7px 6px repeat-x, linear-gradient(#000, #000) 0 5px / 100% 100% no-repeat; mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.6px) 0 0 / 7px 6px repeat-x, linear-gradient(#000, #000) 0 5px / 100% 100% no-repeat; }
 .print { display: none; }
 
@@ -232,6 +237,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .desk { display: none !important; }
   .print { display: block; color: var(--paper-ink); }
   .page { height: 9.95in; display: grid; overflow: hidden; }
+  .page + .page { break-before: page; }
   .print[data-per="1"] .page { align-content: start; justify-content: center; padding-top: .45in; }
   .print[data-per="2"] .page { grid-template-rows: 1fr 1fr; }
   .print[data-per="4"] .page { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
