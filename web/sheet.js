@@ -125,8 +125,8 @@ function oseWide(c) {
     [`STR ${sc(c.str)} ${v(sign(m.str))}  ${c.notes.str}`, `max ${v(c.hp)}`, `bare ${v(c.ac.bare)}`],
     [`INT ${sc(c.int)} ${v(sign(m.int))}  ${c.notes.int}`, `¦1d${c.hd}${sign(m.con)}¦`, c.ac.worn ? `worn ${v(c.ac.worn)}` : 'worn ____'],
     [`WIS ${sc(c.wis)} ${v(sign(m.wis))}  ${c.notes.wis}`, '', c.ac.worn ? `¦${c.ac.what}¦` : ''],
-    [`DEX ${sc(c.dex)} ${v(sign(m.dex))}  ${c.notes.dex}`, 'now ______', ''],
-    [`CON ${sc(c.con)} ${v(sign(m.con))}  ${c.notes.con}`, '', `init ${v(sign(m.dex + quick(c)))}`],
+    [`DEX ${sc(c.dex)} ${v(sign(m.dex))}  ${c.notes.dex}`, '', ''],
+    [`CON ${sc(c.con)} ${v(sign(m.con))}  ${c.notes.con}`, 'now _______', `init ${v(sign(m.dex + quick(c)))}`],
     [`CHA ${sc(c.cha)} ${v(sign(m.cha))}  ${c.notes.cha}`, '', ''],
   )
   s.open(e, { 0: 'SAVES' })
@@ -143,11 +143,10 @@ function oseWide(c) {
   if (c.spells) {
     const sp = [0, 39, w - 1]
     s.open(sp, { 0: 'SPELLS', 39: 'XP' })
-    s.rows([`slots ${ticks(c.spells.slots)}  book: ${v(c.spells.book)}`, `______ / ${c.xpNext}`])
-    s.rows(['memorized ______________', `bonus ${v(c.xpBonus)}`])
+    s.rows([`slots ${ticks(c.spells.slots)}  book: ${v(c.spells.book)}`, `bonus ${v(c.xpBonus)}`], ['', ''], ['memorized _______________', `__________ / ${c.xpNext}`])
   } else {
     s.open([0, 39, w - 1], { 0: 'XP', 39: 'LEVEL 2' })
-    s.rows([`______ / ${c.xpNext}   bonus ${v(c.xpBonus)}`, 'hp ___  date ______'])
+    s.rows([`bonus ${v(c.xpBonus)}`, ''], ['', ''], [`__________ / ${c.xpNext}`, 'hp ____  date ______'])
   }
   const kt = [0, 39, w - 1]
   s.open(kt, { 0: 'KIT', 39: 'USED UP' })
@@ -155,7 +154,8 @@ function oseWide(c) {
     `torches ${ticks(6)}`,
     `rations ${ticks(7)}`,
     ...c.used.flatMap(([n, k]) => tracks(n, k, 22)),
-    `gold ______  ¦start ${c.gold}¦`,
+    '',
+    `gold _______ ¦start ${c.gold}¦`,
   ]
   const kit = [...c.kit.map(v), 'backpack, tinder box, waterskin']
   for (let i = 0; i < Math.max(kit.length, used.length); i++) s.rows([kit[i] ?? '', used[i] ?? ''])
@@ -170,9 +170,9 @@ function oseNarrow(c) {
   s.rows([`${c.title}, ${v(c.alignment.toLowerCase())}`], [''], [`NAME ${'_'.repeat(31)}`])
   const b = [0, 20, w - 1]
   s.open(b, { 0: 'HP', 20: 'AC' })
-  s.rows([`max ${v(c.hp)}  ¦1d${c.hd}${sign(c.mods.con)}¦`, `bare ${v(c.ac.bare)}`], ['now ______', c.ac.worn ? `worn ${v(c.ac.worn)}` : 'worn ____'])
+  s.rows([`max ${v(c.hp)}  ¦1d${c.hd}${sign(c.mods.con)}¦`, `bare ${v(c.ac.bare)}`], ['', c.ac.worn ? `worn ${v(c.ac.worn)}` : 'worn ____'], ['now __________', ''])
   const a2 = [0, 20, w - 1]
-  s.open(a2, { 0: 'ABILITIES', 20: '' })
+  s.open(a2, { 0: 'ABILITIES' })
   const m = c.mods
   s.rows(
     [`STR ${sc(c.str)} ${v(sign(m.str))}`, `INT ${sc(c.int)} ${v(sign(m.int))}`],
@@ -188,12 +188,12 @@ function oseNarrow(c) {
   )
   s.open(e, { 0: c.cls.toUpperCase() })
   for (const a of c.abilities) s.text(clause(a))
-  if (c.spells) s.text(`book: ${v(c.spells.book)}  slots ${ticks(c.spells.slots)}`)
+  if (c.spells) s.text(`book: ${v(c.spells.book)}  slots ${ticks(c.spells.slots)}`).rows([''], ['memorized ____________________'])
   s.open(e, { 0: 'KIT' })
   for (const k of c.kit) s.text(v(k))
   s.rows([`torches ${ticks(6)}`], [`rations ${ticks(7)}`])
   for (const [n, k] of c.used) for (const l of tracks(n, k, 37)) s.rows([l])
-  s.rows([`gold ____ ¦start ${c.gold}¦  xp ____ / ${c.xpNext}`])
+  s.rows([''], [`gold __________ ¦start ${c.gold}¦`], [''], [`xp ____________ / ${c.xpNext}`])
   return s.close(MARK)
 }
 

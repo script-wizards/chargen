@@ -111,9 +111,9 @@ function restingBox(pc) {
   return { left: pc.offsetLeft, top: pc.offsetTop, w: pc.offsetWidth, h: pc.offsetHeight, rest: getComputedStyle(pc).transform }
 }
 
-function fly(c, box, r, intoTray) {
+function fly(c, box, r, intoTray, turned = null) {
   const tr = $('.tray').getBoundingClientRect()
-  $('.tray').style.setProperty('--reach', `${tr.top - $('#feed').getBoundingClientRect().top}px`)
+  $('.tray').style.setProperty('--reach', `${tr.top - Math.min($('#feed').getBoundingClientRect().top, r.top) + 40}px`)
   const ghost = document.createElement('div')
   ghost.className = 'card falling'
   ghost.innerHTML = `<pre class="sheet">${toHTML(compose(c, 64), { interactive: false })}</pre>`
@@ -122,7 +122,14 @@ function fly(c, box, r, intoTray) {
   const dy = r.top - tr.top - box.top
   const rest = box.rest === 'none' ? '' : box.rest
   const lit = 'brightness(1) saturate(1)'
-  const frames = intoTray
+  const frames = turned !== null
+    ? [
+        { transform: `translate(${dx}px, ${dy}px) rotate(${turned}deg)`, filter: lit },
+        { transform: `${rest} translateY(7px)`, filter: lit, offset: 0.72, easing: 'cubic-bezier(.2, .6, .35, 1)' },
+        { transform: `${rest} translateY(-2px)`, offset: 0.88 },
+        { transform: rest || 'none', filter: RESTING },
+      ]
+    : intoTray
     ? [
         { transform: `translate(${dx}px, ${dy}px)`, filter: lit },
         { transform: `translate(${dx}px, ${dy + 5}px) rotate(-1.6deg)`, filter: lit, offset: 0.16, easing: 'cubic-bezier(.55, 0, 1, .45)' },
@@ -264,6 +271,7 @@ function slideDown(change) {
 }
 
 async function roll(c = pick(), push = true) {
+  if (holding) return
   press($('#roll'))
   const id = ++rolling
   $('#feed .card')?.getAnimations().forEach((a) => a.finish())
@@ -298,35 +306,130 @@ function press(b) {
   setTimeout(() => b.classList.remove('down'), 110)
 }
 
+// a hanging sheet is paper: while it is still in the slot it gives a little and swings from the top edge; pulled
+// far enough it tears free and is a loose sheet in the hand, above everything, hanging from where it was gripped and
+// swinging as it moves. let go and it drops into the tray from wherever it is
+let holding = null
+
 function wireHold(el) {
   let start = null
+  let loose = null
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('.box')) return
-    start = { x: e.clientX, y: e.clientY }
+    if (e.button !== 0 || e.target.closest('.box') || holding) return
+    const r = el.getBoundingClientRect()
+    start = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top }
     el.setPointerCapture(e.pointerId)
     el.classList.add('held')
+    holding = el
   })
   el.addEventListener('pointermove', (e) => {
     if (!start) return
     const dx = e.clientX - start.x
-    const dy = Math.max(-8, e.clientY - start.y)
-    el.style.setProperty('--dx', `${dx * 0.6}px`)
-    el.style.setProperty('--dy', `${dy * 0.5}px`)
-    el.style.setProperty('--dr', `${-dx / 40}deg`)
-  })
-  const release = (e) => {
-    if (!start) return
-    const dx = e.clientX - start.x
     const dy = e.clientY - start.y
+    if (loose) return loose.move(e.clientX, e.clientY)
+    el.style.setProperty('--dx', `${dx * 0.25}px`)
+    el.style.setProperty('--dy', `${Math.max(0, dy) * 0.35}px`)
+    el.style.setProperty('--dr', `${-dx / 60}deg`)
+    if (dy > 90 || Math.abs(dx) > 140 || Math.hypot(dx, Math.max(0, dy)) > 130) {
+      if (reduced.matches) return void (release(), tear())
+      loose = lift(el, start, e.clientX, e.clientY)
+    }
+  })
+  const release = () => {
+    if (!start) return
     start = null
+    holding = null
     el.classList.remove('held')
-    el.style.removeProperty('--dx')
-    el.style.removeProperty('--dy')
-    el.style.removeProperty('--dr')
-    if (dy > 110 || Math.abs(dx) > 170) tear()
+    for (const k of ['--dx', '--dy', '--dr']) el.style.removeProperty(k)
+    if (loose) loose.drop(), (loose = null)
   }
   el.addEventListener('pointerup', release)
   el.addEventListener('pointercancel', release)
+}
+
+function lift(el, grip, x, y) {
+  const c = state.hanging
+  const w = el.offsetWidth
+  const sheet = el.cloneNode(true)
+  sheet.className = 'card loose'
+  sheet.setAttribute('aria-hidden', 'true')
+  sheet.style.cssText = `width:${w}px;transform-origin:${grip.ox}px ${grip.oy}px`
+  document.body.append(sheet)
+  el.style.visibility = 'hidden'
+  state.hanging = null
+  transport()
+  sound.tear()
+  let px = x
+  let py = y
+  let t = performance.now()
+  let vx = 0
+  let rot = Number.parseFloat(el.style.getPropertyValue('--dr') || '0')
+  let frame = 0
+  const hang = Math.max(-9, Math.min(9, ((w / 2 - grip.ox) / w) * 16))
+  const place = () => {
+    const target = hang + Math.max(-14, Math.min(14, -vx * 9))
+    rot += (target - rot) * 0.18
+    vx *= 0.9
+    sheet.style.left = `${px - grip.ox}px`
+    sheet.style.top = `${py - grip.oy}px`
+    sheet.style.transform = `rotate(${rot}deg) scale(1.01)`
+    frame = requestAnimationFrame(place)
+  }
+  place()
+  return {
+    move(nx, ny) {
+      const now = performance.now()
+      vx = vx * 0.6 + ((nx - px) / Math.max(1, now - t)) * 0.4
+      px = nx
+      py = ny
+      t = now
+    },
+    drop() {
+      cancelAnimationFrame(frame)
+      el.remove()
+      // where the top-centre of the sheet is once it has turned about the grip, which the tray flight turns about
+      const a = (rot * Math.PI) / 180
+      const dx = w / 2 - grip.ox
+      const dy = -grip.oy
+      const left = px + dx * Math.cos(a) - dy * Math.sin(a) - w / 2
+      const top = py + dx * Math.sin(a) + dy * Math.cos(a)
+      if (narrow.matches) return intoList(sheet, c)
+      renderPile()
+      const pc = $(`#pile [data-code="${c.code}"]`)
+      sheet.remove()
+      if (!pc) return
+      pc.style.visibility = 'hidden'
+      fly(c, restingBox(pc), { left, top }, true, rot).then(() => {
+        pc.style.visibility = ''
+        sound.land()
+      })
+    },
+  }
+}
+
+// on a phone the loose sheet settles into the top of the list of earlier sheets
+function intoList(sheet, c) {
+  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect().top]))
+  const from = sheet.getBoundingClientRect()
+  renderPile()
+  const ease = { duration: 420, easing: 'cubic-bezier(.2, .7, .2, 1)' }
+  for (const b of document.querySelectorAll('#pile .card')) {
+    const to = b.getBoundingClientRect()
+    if (b.dataset.code === c.code) {
+      b.style.visibility = 'hidden'
+      sheet.animate([{}, { left: `${to.left}px`, top: `${to.top}px`, transform: 'none', clipPath: `inset(0 0 ${Math.max(0, from.height - to.height)}px 0)`, opacity: 0.7 }], { ...ease, fill: 'forwards' })
+        .finished.finally(() => (sheet.remove(), (b.style.visibility = '')))
+    } else if (before.has(b.dataset.code)) {
+      b.animate([{ transform: `translateY(${before.get(b.dataset.code) - to.top}px)` }, { transform: 'none' }], ease)
+    }
+  }
+}
+
+// the biggest type a sheet can print at and still fit its share of a letter page, with a little air around it
+const SHARE = { 1: [7.7, 9.5, 16], 2: [7.7, 4.97, 13], 4: [3.85, 4.97, 11] }
+function fit(per, lines, cols) {
+  const [w, h, most] = SHARE[per]
+  return Math.min(most, ((h - 0.3) * 72) / lines, ((w - 0.3) * 72) / (cols / 2)).toFixed(2)
 }
 
 function printCards(per) {
@@ -337,8 +440,10 @@ function printCards(per) {
   const cards = [first, ...others, ...extra].slice(0, per)
   const width = (c) => (per === 4 && c.system === 'ose' ? 40 : 64)
   $('#printout').dataset.per = per
-  $('#printout').classList.toggle('tight', per === 2 && cards.some((c) => compose(c, 64).length > 28))
-  $('#printout').innerHTML = `<div class="page">${cards.map((c) => `<div class="cut"><pre class="sheet w${width(c)}">${toHTML(compose(c, width(c)), { interactive: false })}</pre></div>`).join('')}</div>`
+  $('#printout').innerHTML = `<div class="page">${cards.map((c) => {
+    const lines = compose(c, width(c))
+    return `<div class="cut"><pre class="sheet w${width(c)}" style="font-size:${fit(per, lines.length, width(c))}pt;line-height:1">${toHTML(lines, { interactive: false })}</pre></div>`
+  }).join('')}</div>`
   window.print()
 }
 
