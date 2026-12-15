@@ -416,7 +416,8 @@ addEventListener('popstate', () => {
   recall(c, undefined, false)
 })
 
-document.documentElement.style.setProperty('--rows', String(Math.max(...classes.flatMap((k) => Array.from({ length: 12 }, () => compose(generate(freshCode(k)), 64).length))) + 1))
+// the tallest sheet in a sample of every class, plus the card's top and bottom padding in lines
+document.documentElement.style.setProperty('--rows', String(Math.max(...classes.flatMap((k) => Array.from({ length: 40 }, () => compose(generate(freshCode(k)), 64).length))) + 2.2))
 const sheetParam = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
 const fromURL = sheetParam?.system === state.system ? sheetParam : null
 renderKeys()

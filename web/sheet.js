@@ -86,6 +86,8 @@ class Sheet {
   }
 }
 
+const MARK = { [-1]: 'scriptwizards.org/chargen' }
+
 const clause = (s) => s.replace(/\.$/, '').replace(/\.\s+/g, '  ')
 const trail = (s) => s.replace(/\.$/, '')
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`)
@@ -115,7 +117,7 @@ function oseWide(c) {
   const s = new Sheet(w)
   const e = s.edge
   s.open(e, { 0: `${c.cls.toUpperCase()} ${c.level}`, [c.cls.length + 6]: c.title, [-1]: tag(c) }, 'top')
-  s.rows([`NAME ____________________________   ${v(c.alignment.toLowerCase())}`])
+  s.rows([''], [`NAME ${'_'.repeat(45)}   ${v(c.alignment.toLowerCase().padStart(7))}`])
   const ab = [0, 33, 46, w - 1]
   s.open(ab, { 0: 'ABILITIES', 33: 'HP', 46: 'AC' })
   const m = c.mods
@@ -157,7 +159,7 @@ function oseWide(c) {
   ]
   const kit = [...c.kit.map(v), 'backpack, tinder box, waterskin']
   for (let i = 0; i < Math.max(kit.length, used.length); i++) s.rows([kit[i] ?? '', used[i] ?? ''])
-  return s.close()
+  return s.close(MARK)
 }
 
 function oseNarrow(c) {
@@ -165,7 +167,7 @@ function oseNarrow(c) {
   const s = new Sheet(w)
   const e = s.edge
   s.open(e, { 0: `${c.cls.toUpperCase()} ${c.level}`, [-1]: tag(c) }, 'top')
-  s.rows([`${c.title}, ${v(c.alignment.toLowerCase())}`], ['NAME ________________________'])
+  s.rows([`${c.title}, ${v(c.alignment.toLowerCase())}`], [''], [`NAME ${'_'.repeat(31)}`])
   const b = [0, 20, w - 1]
   s.open(b, { 0: 'HP', 20: 'AC' })
   s.rows([`max ${v(c.hp)}  ¦1d${c.hd}${sign(c.mods.con)}¦`, `bare ${v(c.ac.bare)}`], ['now ______', c.ac.worn ? `worn ${v(c.ac.worn)}` : 'worn ____'])
@@ -192,7 +194,7 @@ function oseNarrow(c) {
   s.rows([`torches ${ticks(6)}`], [`rations ${ticks(7)}`])
   for (const [n, k] of c.used) for (const l of tracks(n, k, 37)) s.rows([l])
   s.rows([`gold ${v(c.gold)} gp   xp ${v(0)} / ${c.xpNext}`])
-  return s.close()
+  return s.close(MARK)
 }
 
 function cairn(c, w) {
