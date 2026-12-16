@@ -337,7 +337,7 @@ function wireHold(el) {
     el.style.setProperty('--dx', `${dx * 0.25}px`)
     el.style.setProperty('--dy', `${Math.max(0, dy) * 0.35}px`)
     el.style.setProperty('--dr', `${-dx / 60}deg`)
-    if (dy > 90 || Math.abs(dx) > 140 || Math.hypot(dx, Math.max(0, dy)) > 130) {
+    if (dy > 90 || Math.abs(dx) > (narrow.matches ? 90 : 140) || Math.hypot(dx, Math.max(0, dy)) > 130) {
       if (reduced.matches) return void (release(), tear())
       loose = lift(el, start, e.clientX, e.clientY)
     }
@@ -459,10 +459,14 @@ function float(c, pc) {
   document.body.append(scrim, sheet)
   display(tag(c))
   $('#sub').textContent = `${c.cls} ${c.level}`
+  // on a phone the page may be scrolled anywhere, so the sheet opens at the top of the screen, shrunk to fit it
+  if (narrow.matches && sheet.offsetHeight > innerHeight - 24) {
+    sheet.style.fontSize = `${(parseFloat(getComputedStyle(sheet).fontSize) * (innerHeight - 24)) / sheet.offsetHeight}px`
+  }
   const w = sheet.offsetWidth
   const bay = $('.bay').getBoundingClientRect()
   const left = bay.left + (bay.width - w) / 2
-  const top = Math.max(16, feed.top + 40)
+  const top = narrow.matches ? 12 : Math.max(16, feed.top + 40)
   Object.assign(sheet.style, { left: `${left}px`, top: `${top}px` })
   pc.style.visibility = 'hidden'
   sound.slide()
