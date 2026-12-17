@@ -122,8 +122,8 @@ svg.cables { display: none; }
    send keys draw them down through the slot, past the glass, to a printer in another world (ours) */
 .rail.r .spool { margin-top: 259px; }
 .spool .hopper { position: absolute; left: 22px; right: 22px; bottom: 100%; height: 104px; }
-.spool .stack { position: absolute; left: 14px; right: 14px; top: -60px; bottom: 0; overflow: hidden; }
-.spool .tab { position: absolute; left: 0; right: 0; height: 170px; overflow: hidden; cursor: pointer; }
+.spool .stack { position: absolute; left: 14px; right: 14px; top: -400px; bottom: 0; overflow: hidden; pointer-events: none; }
+.spool .tab { position: absolute; left: 0; right: 0; overflow: hidden; cursor: pointer; pointer-events: auto; }
 .spool .tab .card { position: absolute; top: 0; left: 0; width: max-content; margin: 0; transform-origin: 0 0; pointer-events: none; box-shadow: 0 -1px 3px rgb(0 0 0 / .3); }
 .spool .tab:hover .card { filter: brightness(1.06); }
 /* the back plate is a flat sheet of smoke; the front is the curved smoked lip, darker where it turns away at its edges */

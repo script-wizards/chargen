@@ -764,20 +764,23 @@ function spool(sheet, c) {
 // a sheet goes into the hopper the way a letter goes into a mail slot: it rises clear of the hopper, shrinking to its
 // width, then slides straight down into it, cut off at the smoked front's edge as it goes behind
 function post(sheet, card) {
+  const tab = card.parentElement
   const to = card.getBoundingClientRect()
   const lip = $('#spool .lip').getBoundingClientRect().top
   const r = sheet.getBoundingClientRect()
   const k = to.width / sheet.offsetWidth
-  const H = sheet.offsetHeight
-  const over = lip - H * k - 6
-  const cut = (top) => `inset(0 0 ${Math.max(0, H - (lip - top) / k)}px 0)`
-  const dx = to.left - r.left
+  const over = lip - sheet.offsetHeight * k - 6
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--rail-zoom')) || 1
   sheet.style.transformOrigin = '0 0'
   return sheet.animate([
-    { transform: 'none', clipPath: 'inset(0 0 0 0)', easing: 'cubic-bezier(.3, .6, .3, 1)' },
-    { transform: `translate(${dx}px, ${over - r.top}px) scale(${k})`, clipPath: cut(over), offset: 0.5, easing: 'cubic-bezier(.45, 0, .7, 1)' },
-    { transform: `translate(${dx}px, ${to.top - r.top}px) scale(${k})`, clipPath: cut(to.top) },
-  ], { duration: 720, fill: 'forwards' }).finished
+    { transform: 'none', easing: 'cubic-bezier(.3, .6, .3, 1)' },
+    { transform: `translate(${to.left - r.left}px, ${over - r.top}px) scale(${k})` },
+  ], { duration: 380, fill: 'forwards' }).finished.then(() => {
+    // over the hopper the sheet in the hand becomes the queued sheet itself, which drops behind the smoked front
+    tab.style.visibility = ''
+    sheet.style.visibility = 'hidden'
+    return tab.animate([{ translate: `0 ${(over - to.top) / z}px` }, { translate: '0 0' }], { duration: 340, easing: 'cubic-bezier(.45, 0, .7, 1)' }).finished
+  })
 }
 
 // the hopper shows the last few sheets in it as they are, the real sheet shrunk to the hopper's width, each one
@@ -786,10 +789,12 @@ function renderSpool() {
   const stack = $('#spool-stack')
   if (!stack) return
   const shown = state.spool.slice(-5)
-  stack.innerHTML = shown.map((c, i) => `<div class="tab" data-code="${c.code}" style="top:${64 - (shown.length - 1 - i) * 6}px"><div class="card"><pre class="sheet">${toHTML(compose(c, sheetWidth()), { interactive: false })}</pre></div></div>`).join('')
+  stack.innerHTML = shown.map((c, i) => `<div class="tab" data-code="${c.code}" style="top:${404 - (shown.length - 1 - i) * 6}px"><div class="card"><pre class="sheet">${toHTML(compose(c, sheetWidth()), { interactive: false })}</pre></div></div>`).join('')
   for (const tab of stack.children) {
     const card = tab.firstChild
-    card.style.transform = `scale(${tab.clientWidth / card.offsetWidth})`
+    const k = tab.clientWidth / card.offsetWidth
+    card.style.transform = `scale(${k})`
+    tab.style.height = `${card.offsetHeight * k}px`
   }
   $('#spool-n').textContent = String(state.spool.length).padStart(2, '0')
 }
