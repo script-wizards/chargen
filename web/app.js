@@ -299,7 +299,7 @@ function flipTarget(dir) {
 function tally() {
   const digits = String(state.log.length).padStart(3, '0')
   document.querySelectorAll('#count .wheel').forEach((w, k) => w.style.setProperty('--d', digits[k]))
-  $('#reset').disabled = !state.log.length || Boolean(floating)
+  $('#reset').disabled = !resettable() || Boolean(floating)
 }
 
 function transport() {
@@ -870,7 +870,7 @@ let binned = null
 let undoing = 0
 const shredded = []
 function binKey() {
-  $('#reset').disabled = !state.log.length || Boolean(floating)
+  $('#reset').disabled = !resettable() || Boolean(floating)
   bar.classList.toggle('up', narrow.matches && Boolean(floating || binned))
   bar.classList.toggle('undoing', Boolean(binned))
 }
@@ -918,7 +918,7 @@ function unbin(entry = shredded.at(-1)) {
   const { c, at, batch } = entry
   shredded.splice(shredded.indexOf(entry), 1)
   if (batch) heaps.splice(heaps.indexOf(batch), 1), topmost()
-  if (binned === entry || binned?.all?.includes(entry)) (binned = null), clearTimeout(undoing)
+  if (binned === entry) (binned = null), clearTimeout(undoing)
   state.log.splice(Math.min(at, state.log.length), 0, c)
   renderPile()
   tally()
@@ -932,49 +932,51 @@ function unbin(entry = shredded.at(-1)) {
   respit(c, maw, pc, batch ?? [])
 }
 
-// the reset key empties the machine: every sheet on it, hanging or in the tray, goes through the shredder at once,
-// the counter spins back to nothing and the display goes dark. the scraps can still bring each one back
+// the reset key takes everything back: the hanging sheet winds up into the slot, the tray's sheets rise into the
+// machine, the shredder draws its scraps back up and the fax lets its queue go, and every count goes back to nothing
+const resettable = () => Boolean(state.log.length || state.spool.length || heaps.length)
 function reset() {
-  const all = [...state.log]
-  if (!all.length || floating) return
+  if (floating || !resettable()) return
   press($('#reset'))
-  const hung = state.hanging
+  const scraps = heaps.flat()
+  const tabs = [...document.querySelectorAll('#spool-stack .tab')]
+  const stubs = [...$('#pile').children]
   const el = $('#feed .card')
-  const entries = all.map((c, at) => ({ c, at }))
-  // the hanging sheet goes through last, its scraps landing on top of the rest
-  const order = [...entries.filter((e) => e.c !== hung), ...entries.filter((e) => e.c === hung)]
-  shredded.push(...order)
-  while (shredded.length > 16) shredded.shift()
   state.log = []
+  state.spool = []
   state.hanging = null
   state.cursor = null
+  heaps.length = 0
+  shredded.length = 0
+  binned = null
   clearTimeout(undoing)
-  binned = { all: entries }
-  undoing = setTimeout(() => {
-    binned = null
-    binKey()
-  }, 4000)
-  binKey()
-  renderPile()
   tally()
   transport()
+  binKey()
   clearInterval(scramble)
   $('#readout').textContent = ''
   $('#sub').textContent = ''
+  $('#spool-n').textContent = '00'
   history.replaceState(null, '', location.pathname)
-  $('#status').textContent = narrow.matches ? `${all.length} shredded, undo brings them back` : `${all.length} shredded, click the scraps to bring them back`
-  const catcher = $('#maw-bin')
-  const wall = $('#maw')?.offsetParent && !reduced.matches
-  if (wall) for (const e of order) if (e.c !== hung) heap(catcher, e)
-  if (!el || !hung) return wall && sound.shred(0.6)
-  const r = el.getBoundingClientRect()
-  const sheet = el.cloneNode(true)
-  sheet.className = 'card loose'
-  sheet.setAttribute('aria-hidden', 'true')
-  sheet.style.cssText = `width:${el.offsetWidth}px;left:${r.left}px;top:${r.top}px`
-  document.body.append(sheet)
-  el.remove()
-  shred(sheet, 0)
+  $('#status').textContent = 'reset, the machine is empty'
+  const clear = () => (scraps.forEach((b) => b.remove()), el?.remove(), renderPile(), renderSpool())
+  if (reduced.matches) return clear()
+  sound.feed(36, 0.016)
+  const out = { duration: 560, easing: 'cubic-bezier(.5, 0, .8, .4)', fill: 'forwards' }
+  const slot = $('#feed').getBoundingClientRect().top
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--cab-zoom')) || 1
+  const slit = $('#maw .slit')?.getBoundingClientRect()
+  const moves = [
+    el?.animate([{ translate: '0 0' }, { translate: '0 -100%' }], out).finished,
+    ...stubs.map((b, i) => b.animate([{ translate: '0 0', opacity: 1 }, { translate: `0 ${(slot - b.getBoundingClientRect().top) / z}px`, opacity: 0 }], { ...out, delay: i * 30 }).finished),
+    ...tabs.map((t, i) => t.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -140px', opacity: 0 }], { ...out, delay: (tabs.length - 1 - i) * 40 }).finished),
+    ...scraps.map((bit, i) => {
+      const r = bit.getBoundingClientRect()
+      const to = slit ? `${slit.left + slit.width / 2 - (r.left + r.width / 2)}px ${slit.top - (r.top + r.height / 2)}px` : '0 -60px'
+      return bit.animate([{ translate: '0 0', opacity: 1 }, { translate: to, opacity: 0 }], { ...out, delay: (i % 24) * 8 }).finished
+    }),
+  ]
+  Promise.all(moves).finally(clear)
 }
 
 // about as long as the shredder takes to eat a sheet, run the other way
@@ -1116,7 +1118,7 @@ $('#view').addEventListener('click', () => {
 })
 addEventListener('scroll', viewKey, { passive: true })
 mouth.addEventListener('click', () => floating?.away())
-$('#unshred').addEventListener('click', () => (binned?.all ? binned.all.forEach((e) => unbin(e)) : binned && unbin(binned)))
+$('#unshred').addEventListener('click', () => binned && unbin(binned))
 async function copyText(text) {
   if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(text)
   const t = Object.assign(document.createElement('textarea'), { value: text })
