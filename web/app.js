@@ -474,9 +474,8 @@ function showStub(pc) {
   pile.scrollTo({ left: pile.scrollLeft + r.left - p.left - (pile.clientWidth - r.width) / 2, behavior: reduced.matches ? 'auto' : 'smooth' })
 }
 
-function float(c, pc, enter = null, home = 'tray') {
+function float(c, pc, enter = null, home = 'tray', from = pc.getBoundingClientRect()) {
   if (floating) floating.back()
-  const from = pc.getBoundingClientRect()
   const feed = $('#feed').getBoundingClientRect()
   const sheet = document.createElement('div')
   sheet.className = 'card loose floating'
@@ -614,11 +613,13 @@ function float(c, pc, enter = null, home = 'tray') {
 // a binned sheet leaves the queue and goes through the shredder
 function bin(sheet, c, rot) {
   binned = { c, at: state.log.includes(c) ? state.log.indexOf(c) : state.log.length }
+  shredded.push(binned)
+  while (shredded.length > 16) shredded.shift()
   state.log = state.log.filter((x) => x !== c)
   tally()
   transport()
   if (!state.hanging) display(''), ($('#sub').textContent = '')
-  $('#status').textContent = `${header(c)} shredded, undo brings it back`
+  $('#status').textContent = narrow.matches ? `${header(c)} shredded, undo brings it back` : `${header(c)} shredded, click its scraps to bring it back`
   clearTimeout(undoing)
   undoing = setTimeout(() => {
     binned = null
@@ -833,24 +834,20 @@ async function fax(per) {
 }
 renderSpool()
 
-// the bin key: lit while a sheet is out of the drawer, blinking while the last binned sheet can still come back
+// the bin key shreds the sheet out of the drawer and only that. the sheets it shredded stay in the shredder's bin,
+// newest on top: on the wall a click on the scraps puts the newest back together, and on a phone the bar's undo
+// brings back the last one for a few seconds
 let binned = null
 let undoing = 0
-const ICON = {
-  bin: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>',
-  undo: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
-}
+const shredded = []
 function binKey() {
-  const b = $('#bin')
-  b.disabled = !floating && !binned
-  const undo = binned && !floating
-  b.querySelector('svg').innerHTML = undo ? ICON.undo : ICON.bin
-  b.setAttribute('aria-label', undo ? 'bring back the shredded sheet' : 'shred the open sheet')
+  $('#bin').disabled = !floating
   bar.classList.toggle('up', narrow.matches && Boolean(floating || binned))
   bar.classList.toggle('undoing', Boolean(binned))
 }
 
-// what the shredder has eaten settles in its smoked bin, a handful of ribbon ends per sheet; undo fishes the last back
+// what the shredder has eaten settles in its smoked bin, a handful of ribbon ends per sheet, each handful kept with
+// the sheet it came from
 const heaps = []
 // a strip cut through a printed line carries a few broken runs of ink, grey and now and then red, never evenly spaced
 function scrap(len) {
@@ -871,18 +868,29 @@ function heap(catcher) {
     const len = 80 + Math.random() * 90
     bit.style.cssText = `left:${Math.random() * 70 - 15}%;bottom:${Math.random() * (10 + level)}px;width:${len}px;height:${8 + Math.random() * 5}px;rotate:${(Math.random() - 0.5) * 150}deg`
     bit.style.setProperty('--ink', scrap(len))
+    bit.style.animationDelay = `${(-Math.random()).toFixed(2)}s`
     pile.append(bit)
     return bit
   })
   heaps.push(batch)
+  topmost()
+  const last = shredded.at(-1)
+  if (last && !last.batch) last.batch = batch
   while (heaps.length > 16) heaps.shift().forEach((b) => b.remove())
 }
 
-function unbin() {
-  if (!reduced.matches && $('#maw')?.offsetParent && heaps.length) heaps.pop().forEach((b) => b.remove())
-  const { c, at } = binned
-  binned = null
-  clearTimeout(undoing)
+// the newest sheet's scraps lift highest when the pointer is over the bin: they are the ones a click brings back
+function topmost() {
+  document.querySelectorAll('.heap i.top').forEach((b) => b.classList.remove('top'))
+  heaps.at(-1)?.forEach((b) => b.classList.add('top'))
+}
+
+function unbin(entry = shredded.at(-1)) {
+  if (!entry) return
+  const { c, at, batch } = entry
+  shredded.splice(shredded.indexOf(entry), 1)
+  if (batch) heaps.splice(heaps.indexOf(batch), 1), topmost()
+  if (binned === entry) (binned = null), clearTimeout(undoing)
   state.log.splice(Math.min(at, state.log.length), 0, c)
   renderPile()
   tally()
@@ -890,6 +898,71 @@ function unbin() {
   binKey()
   display(state.hanging ? tag(state.hanging) : '')
   $('#status').textContent = `${header(c)} back in the drawer`
+  const maw = $('#maw')
+  const pc = $(`#pile [data-code="${c.code}"]`)
+  if (reduced.matches || !maw?.offsetParent || !pc) return batch?.forEach((b) => b.remove())
+  respit(c, maw, pc, batch ?? [])
+}
+
+// the scraps fly back up out of the bin and into the shredder, and come out of the top of the slit as strips that
+// close up into the whole sheet, which lifts into the hand, open to be read
+function respit(c, maw, pc, batch) {
+  const slit = maw.querySelector('.slit').getBoundingClientRect()
+  const pail = $('#maw-bin').getBoundingClientRect()
+  const led = maw.querySelector('.led')
+  led?.classList.add('green')
+  pc.style.visibility = 'hidden'
+  const up = batch.map((bit, i) => {
+    const r = bit.getBoundingClientRect()
+    const dx = pail.left + pail.width / 2 - (r.left + r.width / 2) + (Math.random() - 0.5) * 40
+    const dy = pail.top - (r.top + r.height / 2)
+    return bit.animate([{ translate: '0 0', opacity: 1 }, { translate: `${dx * 0.6}px ${dy * 0.7}px`, opacity: 1, offset: 0.7 }, { translate: `${dx}px ${dy}px`, opacity: 0 }],
+      { duration: 420, delay: i * 18, easing: 'cubic-bezier(.45, 0, .8, .5)', fill: 'forwards' }).finished
+  })
+  sound.feed(10, 0.05)
+  maw.animate([{ translate: '0 0' }, { translate: '.6px .6px' }, { translate: '0 0' }], { duration: 70, iterations: 12, delay: 200 })
+  Promise.all(up).then(() => {
+    batch.forEach((b) => b.remove())
+    const sheet = document.createElement('div')
+    sheet.className = 'card loose'
+    sheet.innerHTML = `<pre class="sheet">${toHTML(compose(c, sheetWidth()), { interactive: false })}</pre>`
+    sheet.style.visibility = 'hidden'
+    document.body.append(sheet)
+    const s = Math.min(1, (slit.width - 10) / sheet.offsetWidth)
+    const w = sheet.offsetWidth * s
+    const h = sheet.offsetHeight * s
+    const left = slit.left + slit.width / 2 - w / 2
+    const top = slit.top - 8 - h
+    Object.assign(sheet.style, { left: `${left}px`, top: `${top}px`, transformOrigin: '0 0', transform: `scale(${s})` })
+    const pit = document.createElement('div')
+    pit.className = 'pit'
+    pit.style.clipPath = `inset(0 0 ${innerHeight - slit.top - 2}px 0)`
+    document.body.append(pit)
+    const N = 14
+    const rise = h + 40
+    const strips = Array.from({ length: N }, (_, i) => {
+      const strip = sheet.cloneNode(true)
+      strip.style.visibility = ''
+      strip.style.clipPath = `inset(0 calc(${100 - ((i + 1) * 100) / N}% - .5px) 0 calc(${(i * 100) / N}% - .5px))`
+      strip.setAttribute('aria-hidden', 'true')
+      pit.append(strip)
+      const spread = (i - (N - 1) / 2) * (3 + Math.random() * 3)
+      const curl = (Math.random() - 0.5) * 10
+      const lag = Math.random() * 0.12
+      return strip.animate([
+        { transform: `translate(${spread * 2}px, ${rise}px) scale(${s}) rotate(${curl}deg)` },
+        { transform: `translate(${spread * 1.4}px, ${rise * 0.45}px) scale(${s}) rotate(${curl * 0.6}deg)`, offset: 0.35 + lag },
+        { transform: `translate(${spread * 0.5}px, ${rise * 0.06}px) scale(${s}) rotate(${curl * 0.15}deg)`, offset: 0.75 },
+        { transform: `scale(${s})` },
+      ], { duration: 820, easing: 'cubic-bezier(.25, .6, .3, 1)', fill: 'forwards' }).finished
+    })
+    return Promise.all(strips).then(() => {
+      led?.classList.remove('green')
+      float(c, pc, null, 'tray', { left, top, width: w })
+      pit.remove()
+      sheet.remove()
+    })
+  })
 }
 
 // on a phone the loose sheet settles into the top of the list of earlier sheets
@@ -951,7 +1024,8 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.fax) fax(Number(t.dataset.fax))
 })
 $('#roll').addEventListener('click', () => roll())
-$('#bin').addEventListener('click', () => (floating ? floating.away() : binned && unbin()))
+$('#bin').addEventListener('click', () => floating?.away())
+$('#maw-bin').addEventListener('click', () => unbin())
 // on a phone the view key slides the machine up out of the way so the sheet fills the screen, and back down again
 const atSheet = () => scrollY > 40 && scrollY > (document.documentElement.scrollHeight - innerHeight) / 2
 function viewKey() {
@@ -965,7 +1039,7 @@ $('#view').addEventListener('click', () => {
 })
 addEventListener('scroll', viewKey, { passive: true })
 mouth.addEventListener('click', () => floating?.away())
-$('#unshred').addEventListener('click', () => binned && unbin())
+$('#unshred').addEventListener('click', () => binned && unbin(binned))
 async function copyText(text) {
   if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(text)
   const t = Object.assign(document.createElement('textarea'), { value: text })
