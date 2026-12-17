@@ -114,13 +114,15 @@ function restingBox(pc) {
 
 function fly(c, box, r, intoTray, turned = null) {
   const tr = $('.tray').getBoundingClientRect()
-  $('.tray').style.setProperty('--reach', `${tr.top - Math.min($('#feed').getBoundingClientRect().top, r.top) + 40}px`)
+  // the cabinet may be zoomed to fit: rects come back zoomed, but lengths inside the tray are not
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--cab-zoom')) || 1
+  $('.tray').style.setProperty('--reach', `${(tr.top - Math.min($('#feed').getBoundingClientRect().top, r.top)) / z + 40}px`)
   const ghost = document.createElement('div')
   ghost.className = 'card falling'
   ghost.innerHTML = `<pre class="sheet">${toHTML(compose(c, 64), { interactive: false })}</pre>`
   Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.w}px` })
-  const dx = r.left - tr.left - box.left
-  const dy = r.top - tr.top - box.top
+  const dx = (r.left - tr.left) / z - box.left
+  const dy = (r.top - tr.top) / z - box.top
   const rest = box.rest === 'none' ? '' : box.rest
   const lit = 'brightness(1) saturate(1)'
   const frames = turned !== null
@@ -580,7 +582,7 @@ function float(c, pc, enter = null, home = 'tray') {
     // a sheet taken out of the fax and let go over the tray stays in the tray
     if (home === 'spool' && overTray(e.clientX, e.clientY)) {
       state.spool = state.spool.filter((x) => x !== c)
-      state.log = [...state.log, c]
+      state.log = [...state.log.filter((x) => x !== c), c]
       renderSpool()
       renderPile()
       tally()
@@ -600,7 +602,7 @@ function float(c, pc, enter = null, home = 'tray') {
     done()
     sheet.remove()
     pc.style.visibility = ''
-    if (home === 'spool') (state.spool = state.spool.filter((x) => x !== c)), (state.log = [...state.log, c]), renderSpool()
+    if (home === 'spool') (state.spool = state.spool.filter((x) => x !== c)), (state.log = [...state.log.filter((x) => x !== c), c]), renderSpool()
     recall(c, null)
   }
   sheet.addEventListener('pointerup', release)
@@ -977,7 +979,7 @@ async function copyText(text) {
 
 $('#copy').addEventListener('click', async (e) => {
   const b = e.currentTarget
-  const c = state.hanging ?? tray().at(-1)
+  const c = state.hanging ?? tray().at(-1) ?? state.spool.at(-1)
   if (!c) return
   try {
     await copyText(link(c))
@@ -1029,7 +1031,11 @@ $('#pile').addEventListener('pointerdown', (e) => {
     if (Math.abs(m.clientX - x0) > 5) dragged = true
     if (dragged) pile.scrollLeft = left0 - (m.clientX - x0)
   }
-  const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up))
+  const up = () => {
+    removeEventListener('pointermove', move)
+    removeEventListener('pointerup', up)
+    if (dragged) setTimeout(() => (dragged = false), 0)
+  }
   addEventListener('pointermove', move)
   addEventListener('pointerup', up)
 })
@@ -1038,6 +1044,7 @@ narrow.addEventListener('change', () => (renderPile(), state.hanging && hang(sta
 addEventListener('popstate', () => {
   const c = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
   if (!c || c === state.hanging || c.system !== state.system) return
+  if (state.spool.includes(c)) (state.spool = state.spool.filter((x) => x !== c)), renderSpool()
   if (!state.log.includes(c)) state.log = [...state.log, c]
   recall(c, undefined, false)
 })
