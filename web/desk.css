@@ -1,0 +1,161 @@
+@font-face { font-family: "grenze"; src: url("fonts/grenze-gotisch-latin.woff2") format("woff2"); font-display: block; }
+/* the desk: a cutting mat under the machine, and two units patched into it on wide screens */
+svg.mat { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+svg.hooks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; display: none; }
+@media screen and (min-width: 1400px) { svg.hooks { display: block; } }
+html { background: #141515; }
+.desk { position: relative; background: none; }
+.desk > .cabinet { z-index: 4; }
+.rail { display: none; }
+svg.cables { display: none; }
+
+.unit { position: relative; width: 248px; display: flex; flex-direction: column; gap: 12px; padding: 14px 14px 12px; border-radius: 6px; }
+.unit.chassis { background: var(--crinkle), linear-gradient(180deg, #191919, #121212); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -1px 0 rgb(0 0 0 / .7), 0 2px 0 #050505, 4px 8px 10px -3px rgb(0 0 0 / .75), 8px 18px 28px -8px rgb(0 0 0 / .7), 14px 40px 70px -24px #000; }
+.unit.bone {
+  --b-ink: #2c2923; --b-dim: #6f695e;
+  color: var(--b-ink);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(180deg, #e3dccd, #cdc4b2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(0 0 0 / .18), 0 2px 0 #4b463d, 4px 8px 10px -3px rgb(0 0 0 / .75), 8px 18px 28px -8px rgb(0 0 0 / .7), 14px 40px 70px -24px #000;
+}
+.ufoot { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 0 2px; line-height: 16px; }
+.ufoot .led { position: absolute; left: 16px; }
+.maker { color: var(--ink); }
+.bone .maker { font: 900 15px/22px "Arial Black", Arial, sans-serif; letter-spacing: .03em; transform: scaleX(1.18); color: var(--b-ink); }
+.meter-face .doom { font-family: "grenze", serif; font-size: 26px; }
+/* the shredder: a throat with a slit and the comb of the cutters showing under it */
+.maw .throat { position: relative; height: 66px; display: grid; place-items: center; border-radius: 3px; background: repeating-linear-gradient(90deg, #0b0b0b 0 5px, #151515 5px 7px) 0 34px / 100% 14px no-repeat, linear-gradient(180deg, #0c0c0c, #141414); box-shadow: inset 0 6px 12px rgb(0 0 0 / .9), inset 0 0 0 1px rgb(0 0 0 / .8), 0 1px 0 rgb(255 255 255 / .05); }
+/* jaws: a row of teeth along the top of the throat and another along the bottom */
+.maw .throat::before, .maw .throat::after { content: ""; position: absolute; left: 6px; right: 6px; height: 10px; pointer-events: none; }
+.maw .throat::before { top: 0; background: conic-gradient(from -24deg at 50% 100%, #b4aea2 48deg, transparent 0) 0 0 / 9px 10px repeat-x; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .8)); }
+.maw .throat::after { bottom: 0; background: conic-gradient(from 156deg at 50% 0, #8f8a80 48deg, transparent 0) 0 0 / 9px 10px repeat-x; }
+.maw .slit { display: block; width: calc(100% - 24px); height: 6px; margin-bottom: 14px; border-radius: 1px; background: #010101; box-shadow: inset 0 2px 2px #000, 0 1px 0 rgb(255 255 255 / .07), 0 -1px 0 rgb(0 0 0 / .6); }
+.maw .maker { font: 24px/22px "grenze", serif; letter-spacing: .02em; color: #d9d2c4; }
+/* the bin hung under the shredder, in smoked plastic like a sharpener's shavings bin: clear enough in the middle to
+   see the wall's grid and the shreds, darker toward the curved sides, glossy, its back edges and floor faint through
+   the front */
+.catcher { position: relative; align-self: center; width: 248px; height: 200px; margin-top: -28px; border-radius: 2px 2px 16px 16px; overflow: hidden; -webkit-backdrop-filter: blur(.6px) sepia(.3); backdrop-filter: blur(.6px) sepia(.3); box-shadow: inset 0 0 0 1px rgb(255 232 200 / .1), 0 18px 24px -14px rgb(0 0 0 / .7); }
+.catcher .shell { position: absolute; inset: 0; width: 100%; height: 100%; }
+.catcher .back { fill: none; }
+.catcher .floor { fill: rgb(255 255 255 / .05); }
+.catcher .edge { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.catcher .far { stroke: rgb(255 255 255 / .1); }
+.catcher .lit, .catcher .dim { stroke: none; }
+.catcher .rim { stroke: rgb(255 255 255 / .16); }
+.catcher .glare { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / .6) 0 8px, rgb(0 0 0 / .2) 14px, transparent 26px),
+    linear-gradient(90deg, transparent 3%, rgb(255 255 255 / .1) 5%, rgb(255 255 255 / .025) 8%, transparent 11%),
+    linear-gradient(90deg, transparent 93.5%, rgb(255 255 255 / .1) 95.5%, transparent 97.5%),
+    linear-gradient(0deg, rgb(255 255 255 / .1), transparent 10px),
+    linear-gradient(90deg, rgb(12 8 4 / .82), rgb(40 27 14 / .5) 22%, rgb(52 36 18 / .4) 50%, rgb(40 27 14 / .5) 78%, rgb(12 8 4 / .85)); }
+
+.catcher .heap { left: 20px; right: 20px; bottom: 6px; top: auto; height: 100%; }
+.heap { position: absolute; inset: 0; }
+.heap i { position: absolute; border-radius: 1px; background: var(--ink, none) 0 50% / 100% 2px no-repeat, linear-gradient(90deg, #ece7db, #d9d3c6); box-shadow: 0 1px 0 rgb(0 0 0 / .25); transform-origin: 50% 50%; }
+.pit.smoked { filter: sepia(.35) brightness(.52) saturate(.8); }
+.pit { position: fixed; inset: 0; z-index: 62; pointer-events: none; }
+.led { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #1a1616; box-shadow: inset 0 1px 1px rgb(0 0 0 / .8); transition: background .05s, box-shadow .05s; }
+.bone .led { background: #8d8576; box-shadow: inset 0 1px 1px rgb(0 0 0 / .5), 0 1px 0 rgb(255 255 255 / .4); }
+.led.green, .bone .led.green { background: var(--led-green); box-shadow: 0 0 6px rgb(99 220 90 / .8); }
+.led.red { background: var(--led-red); box-shadow: 0 0 7px rgb(255 68 51 / .8); }
+
+.vfd { position: relative; border-radius: 2px; background: #080604; color: var(--vfd); text-shadow: 0 0 8px rgb(255 154 60 / .45); box-shadow: inset 0 2px 6px #000, 0 1px 0 rgb(255 255 255 / .06); }
+.bone .vfd { box-shadow: inset 0 2px 6px #000, 0 0 0 2px #2a2620, 0 1px 0 2px rgb(255 255 255 / .35); }
+.vfd .glass { font-style: normal; color: rgb(255 154 60 / .5); text-shadow: none; }
+.vfd b { font-weight: normal; }
+
+.dicebox { display: grid; gap: 6px; padding: 12px 12px 10px; cursor: pointer; }
+.drow { display: grid; grid-template-columns: 32px 1fr 34px; align-items: center; height: 22px; }
+.drow .glass { text-transform: uppercase; }
+.drow .sum { text-align: right; font-size: 32px; line-height: 22px; }
+.drow.rolling .sum { color: rgb(255 154 60 / .45); text-shadow: none; }
+.dice { display: flex; gap: 6px; }
+.die { position: relative; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 18px; height: 18px; padding: 2px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(255 154 60 / .85), 0 0 5px rgb(255 154 60 / .3); }
+.die b { width: 3px; height: 3px; margin: auto; border-radius: 50%; }
+.die b.on { background: var(--vfd); box-shadow: 0 0 3px rgb(255 154 60 / .8); }
+.die.drop { box-shadow: inset 0 0 0 1px rgb(255 154 60 / .2); }
+.die.drop b.on { background: rgb(255 154 60 / .25); box-shadow: none; }
+.drow.rolling .die { box-shadow: inset 0 0 0 1px rgb(255 154 60 / .45); }
+
+.meterwell { padding: 4px; }
+.meter-face { display: block; width: 100%; height: auto; border-radius: 2px; }
+.meter-face text { font-family: var(--ui); font-size: 16px; }
+.needle { transform-origin: 110px 148px; }
+.odds { display: flex; align-items: center; gap: 22px; padding: 8px 14px; }
+.odds span { display: flex; align-items: center; gap: 8px; font-size: 32px; line-height: 32px; }
+.odds svg { width: 16px; height: 16px; fill: none; stroke: rgb(255 154 60 / .55); stroke-width: 1.4; stroke-linejoin: round; }
+.odds .led { margin-left: auto; }
+
+@media screen and (min-width: 1400px) {
+  :root { --w: round(down, min(20px, calc((100vw - 760px) / 34), max(11px, calc((100vh - 452px) / var(--rows, 37)))), 1px); }
+  html:has(svg.cables) { overflow-x: hidden; }
+  .desk { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 64px; align-items: start; }
+  /* hung on the wall, the cabinet is as tall as its tallest sheet and the tray need, not the height of the screen */
+  .desk > .cabinet { min-height: calc(var(--rows, 37) * var(--w) + 400px); }
+  /* the shredder sits under the knucklebones' cable */
+  .rail.l .maw { margin-top: 206px; }
+  /* on a short screen the wall's units shrink together to fit it, so nothing hangs below the fold */
+  .rail { display: flex; flex-direction: column; gap: 28px; position: relative; z-index: 2; padding-top: 42px; zoom: var(--rail-zoom, 1); }
+  .rail.l { justify-self: end; }
+  .rail.r { justify-self: start; }
+  svg.cables { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
+}
+
+@media print {
+  html { background: #fff; }
+  svg.mat, svg.hooks, svg.cables, .rail { display: none !important; }
+}
+
+.odds #sm-verdict { font-size: 24px; letter-spacing: .04em; white-space: nowrap; }
+/* where the fax hangs on the wall, printing is done from it, and the machine's own print keys step aside */
+@media (min-width: 1400px) { .lower .group.prints { visibility: hidden; } }
+/* the fax is an office machine: the putty beige of an old desktop computer, gone a little yellow */
+.unit.bone.spool { padding: 0 14px 16px; gap: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(180deg, #ddd6c2, #cdc5ae calc(100% - 40px), #8f8670 calc(100% - 40px), #e4ddca calc(100% - 39px), #c2b89f calc(100% - 37px), #b2a88e); }
+/* the aetherfax: a low beige box with a document hopper standing up out of a slot in its top, a back plate behind the
+   sheets and a smoked front plate with a thumb scallop in front of them. the sheets stand between the two, and the
+   send keys draw them down through the slot, past the glass, to a printer in another world (ours) */
+.rail.r .spool { margin-top: 259px; }
+.spool .hopper { position: absolute; left: 22px; right: 22px; bottom: 100%; height: 104px; }
+.spool .stack { position: absolute; left: 14px; right: 14px; top: -60px; bottom: 0; overflow: hidden; }
+.spool .tab { position: absolute; left: 0; right: 0; height: 170px; overflow: hidden; cursor: pointer; }
+.spool .tab .card { position: absolute; top: 0; left: 0; width: max-content; margin: 0; transform-origin: 0 0; pointer-events: none; box-shadow: 0 -1px 3px rgb(0 0 0 / .3); }
+.spool .tab:hover .card { filter: brightness(1.06); }
+/* the back plate is a flat sheet of smoke; the front is the curved smoked lip, darker where it turns away at its edges */
+.spool .hopper .back { position: absolute; left: 4px; right: 4px; top: -26px; bottom: 0; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, rgb(96 74 48 / .42), rgb(62 47 30 / .5)); backdrop-filter: blur(.6px) sepia(.3); box-shadow: inset 0 1px 0 rgb(255 236 210 / .38), inset 1px 0 0 rgb(255 236 210 / .16), inset -1px 0 0 rgb(255 236 210 / .16), 3px 6px 10px -4px rgb(0 0 0 / .5); }
+.spool .lip { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; border-radius: 3px 3px 0 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 8 6 / .8), rgb(40 28 16 / .5) 22%, rgb(52 36 18 / .42) 50%, rgb(40 28 16 / .5) 78%, rgb(10 8 6 / .82)); -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); box-shadow: inset 0 1px 0 rgb(255 236 210 / .25), 0 -3px 6px rgb(0 0 0 / .4); }
+.spool .slot { display: block; height: 8px; margin: 0 16px; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, #050505, #1a1814); box-shadow: 0 1px 0 rgb(255 255 255 / .5); }
+.spool .scan { position: relative; height: 10px; margin: 0 4px; border-radius: 2px; overflow: hidden; background: linear-gradient(180deg, #07090b, #0c1014); box-shadow: inset 0 1px 3px #000, 0 1px 0 rgb(255 255 255 / .45); }
+.spool .beam { position: absolute; top: 0; bottom: 0; left: -24px; width: 24px; background: linear-gradient(90deg, transparent, rgb(150 255 230 / .9), transparent); opacity: 0; }
+.spool .rift { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 30% 140% at 30% 50%, rgb(170 90 255 / .9), transparent 70%), radial-gradient(ellipse 30% 140% at 70% 50%, rgb(60 220 255 / .8), transparent 70%); background-size: 200% 100%; transition: opacity .3s; }
+.spool.sending .rift { opacity: 1; animation: rift 1.2s linear infinite; }
+@keyframes rift { to { background-position: 200% 0, -200% 0; } }
+.spool .rrow { display: flex; align-items: center; gap: 8px; }
+.spool .rrow .row { margin-left: auto; }
+.vfd.spool-n { padding: 1px 6px; font-size: 16px; line-height: 20px; }
+/* a nineties office-machine badge: heavy extended italic capitals with speed lines trailing off behind */
+.spool .maker { position: relative; padding-left: 16px; font: italic 900 12px/14px "Arial Black", Arial, sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #5b5446; transform: scaleX(1.2); transform-origin: 0 50%; }
+.spool .maker::before { content: ""; position: absolute; left: 0; top: 3px; width: 12px; height: 8px; background: repeating-linear-gradient(180deg, #5b5446 0 2px, transparent 2px 3px); clip-path: polygon(30% 0, 100% 0, 85% 100%, 0 100%); }
+.spool .ufoot { justify-content: flex-start; padding: 0 2px; }
+.spool .ufoot .led { position: static; }
+/* the fax's keys are its own: soft putty caps sitting in a shallow well, grey legends, the kind of rubber-dome keys an
+   office machine has */
+.spool .rrow { gap: 10px; }
+.spool .rrow .row { gap: 6px; padding: 4px; border-radius: 5px; background: linear-gradient(180deg, #b3aa92, #c6bda6); box-shadow: inset 0 1px 2px rgb(0 0 0 / .35), 0 1px 0 rgb(255 255 255 / .5); }
+.spool .key { width: 42px; height: 30px; border-radius: 4px; color: #5d5647; background: linear-gradient(180deg, #e6dfcd, #d3cab4 70%, #c7bea6); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 -2px 0 rgb(0 0 0 / .1), 0 1px 0 #857c66, 0 2px 2px rgb(0 0 0 / .25); }
+.spool .key:hover { color: #3a352c; }
+.spool .key:active { transform: translateY(1px); background: linear-gradient(180deg, #d3cab4, #dcd4c0); box-shadow: inset 0 1px 2px rgb(0 0 0 / .25), 0 0 0 #000; }
+.spool .key .tp { stroke: currentColor; stroke-width: 1.2; }
+.spool .key .cd { fill-opacity: .1; }
+.spool .vfd.spool-n { height: 30px; line-height: 26px; font-size: 18px; }
+
+/* the power brick the devourer and the fax run off: a plain graphite battery pack, four charge pips, no branding but
+   its capacity */
+.rail.r .brick { margin-top: 78px; height: 96px; padding: 0 18px; flex-direction: row; align-items: center; gap: 14px; border-radius: 14px; background: linear-gradient(180deg, #3a3b3e, #232427 60%, #1c1d1f); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 -2px 0 rgb(0 0 0 / .5), 0 2px 0 #08080a, 4px 8px 10px -3px rgb(0 0 0 / .75), 8px 18px 28px -8px rgb(0 0 0 / .7); }
+.brick .seam { position: absolute; left: 10px; right: 10px; top: 50%; height: 1px; background: rgb(0 0 0 / .35); box-shadow: 0 1px 0 rgb(255 255 255 / .05); }
+.brick .pips { position: relative; display: flex; gap: 5px; }
+.brick .pips i { width: 5px; height: 5px; border-radius: 50%; background: #111; box-shadow: inset 0 1px 1px #000, 0 1px 0 rgb(255 255 255 / .08); }
+.brick .pips i.on { background: #e9f2ff; box-shadow: 0 0 5px rgb(200 225 255 / .8); }
+.brick .cap { position: relative; margin-left: auto; font: 10px/12px "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .12em; color: #6c6d70; }
+/* the count is a small STN panel, the yellow-green kind with a backlight behind it and dark blue pixels; the pixels
+   that are off still show faintly as a grid */
+.spool .vfd.spool-n { min-width: 52px; padding: 2px 8px; text-align: right; border-radius: 2px; color: #142036; text-shadow: 1px 1px 0 rgb(20 32 54 / .18); background: repeating-linear-gradient(90deg, rgb(30 50 20 / .07) 0 1px, transparent 1px 2px), repeating-linear-gradient(180deg, rgb(30 50 20 / .07) 0 1px, transparent 1px 2px), radial-gradient(ellipse 90% 120% at 50% 40%, #c4d04a, #9fae2e); box-shadow: inset 0 2px 3px rgb(0 0 0 / .45), inset 0 0 6px rgb(40 60 0 / .35), 0 0 0 3px #2b2a26, 0 1px 0 3px rgb(255 255 255 / .4); }

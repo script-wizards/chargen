@@ -110,6 +110,33 @@ export const sound = {
     if (!this.ready()) return
     this.noise(this.ctx.currentTime, { dur: 0.22, freq: 1800, q: 0.6, gain: 0.04, attack: 0.08 })
   },
+  rattle(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    for (let at = 0; at < dur; at += 0.016 + Math.random() * 0.02) this.noise(t + at, { dur: 0.007, freq: 2400 + Math.random() * 3200, q: 2.2, gain: 0.012 + Math.random() * 0.03 })
+  },
+  // a strip-cut shredder: the motor's growl and the blades chewing paper
+  shred(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    this.noise(t, { freq: 160, type: 'lowpass', q: 0.9, gain: 0.5, attack: 0.03, hold: dur, dur: 0.12, into: this.wobble(t, t + dur + 0.2, 42, 0.5) })
+    this.hum(t, { freqs: [[[0, dur + 0.2], 96]], gain: 0.012, attack: 0.03, hold: dur, dur: 0.1, type: 'sawtooth' })
+    for (let at = 0.05; at < dur; at += 0.012 + Math.random() * 0.014) this.noise(t + at, { dur: 0.01, freq: 1400 + Math.random() * 2600, q: 1.2, gain: 0.02 + Math.random() * 0.05 })
+  },
+  // a fax handshake from the other side: two answering tones and a warbling burst of carrier
+  fax(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    this.hum(t, { freqs: [[[0, 0.18], 1100]], gain: 0.02, attack: 0.01, hold: 0.16, dur: 0.03 })
+    this.hum(t + 0.24, { freqs: [[[0, 0.22], 2100]], gain: 0.016, attack: 0.01, hold: 0.2, dur: 0.03 })
+    this.noise(t + 0.5, { freq: 1800, q: 1.4, gain: 0.03, attack: 0.02, hold: Math.max(0.1, dur - 0.5), dur: 0.08, into: this.wobble(t + 0.5, t + dur + 0.2, 23, 0.6) })
+  },
+  pip(at = 0) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime + at
+    this.noise(t, { dur: 0.01, freq: 1700, q: 4, gain: 0.08 })
+    this.noise(t, { dur: 0.02, freq: 300, type: 'lowpass', q: 0.7, gain: 0.08 })
+  },
   key() {
     if (!this.ready()) return
     this.tock(this.ctx.currentTime, 1.2)

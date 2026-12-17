@@ -5,7 +5,7 @@ import { sound } from './sound.js'
 const $ = (s) => document.querySelector(s)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const narrow = matchMedia('screen and (max-width: 899px)')
-const state = { system: 'ose', cls: 'random', hanging: null, log: [] }
+const state = { system: 'ose', cls: 'random', hanging: null, log: [], spool: [] }
 const tray = () => state.log.filter((c) => c !== state.hanging)
 const made = new Map()
 const byCode = (code) => {
@@ -99,10 +99,11 @@ function renderPile() {
     b.dataset.code = c.code
     b.style.cssText = `--x:${(h % 13) - 6}px;--y:${10 + c.depth * 5 + ((h >> 4) % 3)}px;--r:${(((h >> 8) % 7) - 3) * 0.4}deg;--i:${c.depth}`
     b.setAttribute('aria-label', `bring back ${header(c)}`)
-    const lines = compose(c, narrow.matches ? 40 : 64)
-    b.innerHTML = `<pre class="sheet">${toHTML(narrow.matches ? lines.slice(0, 1) : lines, { interactive: false })}</pre>`
+    if (narrow.matches) b.innerHTML = `<b>${c.cls} ${c.level}</b>  ${tag(c)}`
+    else b.innerHTML = `<pre class="sheet">${toHTML(compose(c, 64), { interactive: false })}</pre>`
     $('#pile').append(b)
   }
+  $('#pile').scrollLeft = 0
 }
 
 const RESTING = 'brightness(.55) saturate(.6)'
@@ -169,7 +170,7 @@ function tear(next = null) {
   })
 }
 
-function hang(c, push) {
+function hang(c, push, fresh = false) {
   const el = cardEl(c, sheetWidth())
   el.classList.add('hanging')
   $('#feed').replaceChildren(el)
@@ -184,13 +185,14 @@ function hang(c, push) {
   tally()
   state.cursor = state.log.indexOf(c)
   transport()
+  document.dispatchEvent(new CustomEvent('chargen:sheet', { detail: { c, fresh } }))
   return el
 }
 
 const settle = (el) => el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(.6deg)' }, { transform: 'rotate(-.25deg)' }, { transform: 'rotate(0)' }], { duration: 420, easing: 'ease-out' })
 
 async function feed(c, push = true) {
-  const el = hang(c, push)
+  const el = hang(c, push, true)
   if (reduced.matches) return
   const lines = el.querySelectorAll('.ln').length + 2
   const step = 0.011
@@ -244,7 +246,7 @@ function slideDown(change) {
   const old = $('#feed .card')
   const code = state.hanging?.code
   const from = old.getBoundingClientRect()
-  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect().top]))
+  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect()]))
   const ghost = old.cloneNode(true)
   change()
   const bay = $('.bay').getBoundingClientRect()
@@ -259,13 +261,14 @@ function slideDown(change) {
       b.style.visibility = 'hidden'
       ghost.animate([
         { transform: 'none', clipPath: 'inset(0)' },
-        { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)`, clipPath: `inset(0 0 ${Math.max(0, from.height - to.height)}px 0)`, opacity: 0.7 },
+        { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)`, clipPath: `inset(0 ${Math.max(0, from.width - to.width)}px ${Math.max(0, from.height - to.height)}px 0)`, opacity: 0.7 },
       ], ease).finished.finally(() => {
         ghost.remove()
         b.style.visibility = ''
       })
     } else if (before.has(b.dataset.code)) {
-      b.animate([{ transform: `translateY(${before.get(b.dataset.code) - to.top}px)` }, { transform: 'none' }], ease)
+      const was = before.get(b.dataset.code)
+      b.animate([{ transform: `translate(${was.left - to.left}px, ${was.top - to.top}px)` }, { transform: 'none' }], ease)
     }
   }
 }
@@ -290,9 +293,9 @@ function flipTarget(dir) {
   return state.log[i + dir] ?? (dir < 0 ? state.log[i] : undefined)
 }
 
-// the counter is the print queue: every sheet still on the machine, hanging or in the tray
+// the counter is the print queue: what is spooled, or while nothing is, every sheet still on the machine
 function tally() {
-  const digits = String(state.log.length).padStart(3, '0')
+  const digits = String(state.spool.length || state.log.length).padStart(3, '0')
   document.querySelectorAll('#count .wheel').forEach((w, k) => w.style.setProperty('--d', digits[k]))
 }
 
@@ -393,7 +396,8 @@ function carry(sheet, grip, x, y, rot = 0) {
       const dy = -grip.oy
       return {
         thrown,
-        dir: Math.sign(vx || px - (cab.left + cab.right) / 2) || 1,
+        // a fling goes the way it was flung; a sheet carried off the machine and let go goes the side it was let go on
+        dir: (Math.abs(vx) > 1.1 ? Math.sign(vx) : Math.sign(px - (cab.left + cab.right) / 2)) || 1,
         rot,
         at: { left: px + dx * Math.cos(a) - dy * Math.sin(a) - w / 2, top: py + dx * Math.sin(a) + dy * Math.cos(a) },
       }
@@ -420,6 +424,8 @@ function lift(el, grip, x, y) {
       const let_go = hand.stop()
       state.log = [...state.log.filter((x) => x !== c), c]
       state.cursor = state.log.length - 1
+      if (let_go.thrown && let_go.dir < 0 && !narrow.matches) return bin(sheet, c, let_go.rot)
+      if (let_go.thrown && spoolOn()) return renderPile(), spool(sheet, c)
       if (narrow.matches) return intoList(sheet, c)
       renderPile()
       toTray(sheet, c, let_go)
@@ -440,11 +446,33 @@ function toTray(sheet, c, { at, rot }) {
 }
 
 // a sheet taken out of the tray floats in front of the machine to be read. click it, press escape, click off it or
-// pull it down and it goes back to the tray; push it up and it goes back into the printer; throw it sideways or
-// press delete and it is binned
+// pull it down and it goes back to the tray; push it up and it goes back into the printer. with a mouse, throw it
+// left and it goes to the shredder, right and it is kept in the tray; under a finger a sideways swipe turns to the
+// next or previous sheet instead, and the shredder under the sheet takes it. the bin key or delete shreds it either
+// way, and undo brings it back for a few seconds after
 let floating = null
 
-function float(c, pc) {
+// on a phone, a shredder slides up under an open sheet: tap its mouth, or feed the sheet into it, and the sheet goes
+// through; for a few seconds after, its undo key brings it back
+const bar = Object.assign(document.createElement('div'), { className: 'binbar' })
+bar.innerHTML = '<button type="button" class="mouth" id="shredder" aria-label="shred the open sheet"><i class="slit"></i><span class="leg">shred</span></button><button type="button" class="key mini undo" id="unshred" aria-label="bring back the shredded sheet">undo</button>'
+document.body.append(bar)
+const mouth = $('#shredder')
+const overTray = (x, y) => {
+  const r = $('.tray').getBoundingClientRect()
+  return x > r.left && x < r.right && y > r.top - 24 && y < r.bottom
+}
+const overBar = (x, y) => bar.classList.contains('up') && y > bar.getBoundingClientRect().top - 48
+
+// keep the drawer stub of the open sheet in view, lit
+function showStub(pc) {
+  const pile = $('#pile')
+  const r = pc.getBoundingClientRect()
+  const p = pile.getBoundingClientRect()
+  pile.scrollTo({ left: pile.scrollLeft + r.left - p.left - (pile.clientWidth - r.width) / 2, behavior: reduced.matches ? 'auto' : 'smooth' })
+}
+
+function float(c, pc, enter = null, home = 'tray') {
   if (floating) floating.back()
   const from = pc.getBoundingClientRect()
   const feed = $('#feed').getBoundingClientRect()
@@ -456,48 +484,65 @@ function float(c, pc) {
   sheet.tabIndex = -1
   const scrim = document.createElement('div')
   scrim.className = 'scrim'
+  if (enter !== null) scrim.style.animation = 'none'
   document.body.append(scrim, sheet)
-  display(tag(c))
-  $('#sub').textContent = `${c.cls} ${c.level}`
   // on a phone the page may be scrolled anywhere, so the sheet opens at the top of the screen, shrunk to fit it
-  if (narrow.matches && sheet.offsetHeight > innerHeight - 24) {
-    sheet.style.fontSize = `${(parseFloat(getComputedStyle(sheet).fontSize) * (innerHeight - 24)) / sheet.offsetHeight}px`
+  const room = innerHeight - (narrow.matches ? 24 + 76 : 24)
+  if (narrow.matches && sheet.offsetHeight > room) {
+    sheet.style.fontSize = `${(parseFloat(getComputedStyle(sheet).fontSize) * room) / sheet.offsetHeight}px`
   }
   const w = sheet.offsetWidth
   const bay = $('.bay').getBoundingClientRect()
   const left = bay.left + (bay.width - w) / 2
   const top = narrow.matches ? 12 : Math.max(16, feed.top + 40)
   Object.assign(sheet.style, { left: `${left}px`, top: `${top}px` })
-  pc.style.visibility = 'hidden'
+  if (narrow.matches) pc.classList.add('open'), showStub(pc)
+  else pc.style.visibility = 'hidden'
   sound.slide()
-  if (!reduced.matches) {
+  if (!reduced.matches && enter) {
+    sheet.animate([{ transform: `translateX(${enter * innerWidth * 0.7}px) rotate(${enter * 4}deg)`, opacity: 0.4 }, { transform: 'rotate(-.6deg)' }], { duration: 300, easing: 'cubic-bezier(.2, .7, .2, 1)' })
+  } else if (!reduced.matches && enter === null) {
     sheet.animate([{ transform: `translate(${from.left - left}px, ${from.top - top}px) scale(${from.width / w})`, transformOrigin: '0 0' }, { transform: 'rotate(-.6deg)', transformOrigin: '0 0' }], { duration: 360, easing: 'cubic-bezier(.2, .7, .2, 1)' })
   }
   sheet.style.transform = 'rotate(-.6deg)'
   sheet.focus({ preventScroll: true })
   let grip = null
   let hand = null
-  const done = () => {
+  const done = (quick = false) => {
     floating = null
-    scrim.classList.add('gone')
-    setTimeout(() => scrim.remove(), 300)
-    if (state.hanging) display(tag(state.hanging)), ($('#sub').textContent = `${state.hanging.cls} ${state.hanging.level}`)
-    else display(''), ($('#sub').textContent = '')
+    pc.classList.remove('open')
+    if (quick) scrim.remove()
+    else scrim.classList.add('gone'), setTimeout(() => scrim.remove(), 300)
     document.removeEventListener('pointerdown', outside, true)
     sheet.removeEventListener('keydown', keys)
+    binKey()
   }
   const back = (let_go) => {
     done()
+    if (home === 'spool') return intoPocket(sheet, pc)
     if (narrow.matches || reduced.matches) return sheet.remove(), (pc.style.visibility = '')
     const r = sheet.getBoundingClientRect()
     toTray(sheet, c, let_go ?? { at: { left: r.left, top: parseFloat(sheet.style.top) }, rot: -0.6 })
   }
   const away = (let_go) => {
     done()
+    if (home === 'spool') (state.spool = state.spool.filter((x) => x !== c)), renderSpool()
     pc.remove()
-    bin(sheet, c, let_go?.dir ?? 1, let_go?.rot ?? -0.6)
+    bin(sheet, c, let_go?.rot ?? -0.6)
   }
-  const outside = (e) => !sheet.contains(e.target) && !e.target.closest('#pile') && back()
+  // dir 1 is the next stub along the drawer (older), -1 the one before it; past either end the sheet settles back
+  const page = (dir) => {
+    const stubs = [...$('#pile').children]
+    const next = stubs[stubs.indexOf(pc) + dir]
+    done(true)
+    pc.style.visibility = ''
+    if (!next) return sheet.remove(), float(c, pc, 0)
+    sound.slide()
+    if (reduced.matches) sheet.remove()
+    else sheet.animate([{}, { transform: `translateX(${-dir * innerWidth * 0.8}px) rotate(${-dir * 6}deg)`, opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' }).finished.finally(() => sheet.remove())
+    float(byCode(next.dataset.code), next, dir)
+  }
+  const outside = (e) => !sheet.contains(e.target) && !e.target.closest('#pile, .binbar') && back()
   const keys = (e) => {
     if (e.key === 'Escape' || e.key === 'Enter') e.preventDefault(), back()
     if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), away()
@@ -507,7 +552,7 @@ function float(c, pc) {
   sheet.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     const r = sheet.getBoundingClientRect()
-    grip = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top }
+    grip = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, touch: e.pointerType !== 'mouse' && narrow.matches }
     sheet.setPointerCapture(e.pointerId)
   })
   sheet.addEventListener('pointermove', (e) => {
@@ -517,41 +562,337 @@ function float(c, pc) {
       hand = carry(sheet, grip, e.clientX, e.clientY, -0.6)
     }
     hand?.move(e.clientX, e.clientY)
+    if (hand) mouth.classList.toggle('armed', overBar(e.clientX, e.clientY))
   })
   const release = (e) => {
     if (!grip) return
     if (!hand) return (grip = null), back()
     const let_go = hand.stop()
-    const up = e.clientY - grip.y < -90
+    const dx = e.clientX - grip.x
+    const dy = e.clientY - grip.y
+    const { touch } = grip
+    const up = dy < -90
+    const dropped = overBar(e.clientX, e.clientY)
+    mouth.classList.remove('armed')
     grip = null
     hand = null
-    if (let_go.thrown) return away(let_go)
+    if (dropped) return away({ ...let_go, thrown: false })
+    // a sheet taken out of the fax and let go over the tray stays in the tray
+    if (home === 'spool' && overTray(e.clientX, e.clientY)) {
+      state.spool = state.spool.filter((x) => x !== c)
+      state.log = [...state.log, c]
+      renderSpool()
+      renderPile()
+      tally()
+      transport()
+      $('#status').textContent = `${header(c)} back in the tray`
+      home = 'tray'
+      pc = $(`#pile [data-code="${c.code}"]`)
+      if (!pc) return done(), sheet.remove()
+      pc.style.visibility = 'hidden'
+      return back({ ...let_go, thrown: false })
+    }
+    if (touch && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) return page(dx < 0 ? 1 : -1)
+    if (let_go.thrown && !touch && let_go.dir < 0) return away(let_go)
+    if (let_go.thrown && !touch && spoolOn()) return done(), pc.remove(), spool(sheet, c)
+    if (let_go.thrown && !touch) return back(let_go)
     if (!up) return back(let_go)
     done()
     sheet.remove()
     pc.style.visibility = ''
+    if (home === 'spool') (state.spool = state.spool.filter((x) => x !== c)), (state.log = [...state.log, c]), renderSpool()
     recall(c, null)
   }
   sheet.addEventListener('pointerup', release)
   sheet.addEventListener('pointercancel', release)
-  floating = { back }
+  floating = { back, away }
+  binKey()
 }
 
-// a sheet thrown sideways, or let go off the machine, is binned: it leaves the queue and sails off the desk
-function bin(sheet, c, dir, rot) {
+// a binned sheet leaves the queue and goes through the shredder
+function bin(sheet, c, rot) {
+  binned = { c, at: state.log.includes(c) ? state.log.indexOf(c) : state.log.length }
   state.log = state.log.filter((x) => x !== c)
   tally()
   transport()
   if (!state.hanging) display(''), ($('#sub').textContent = '')
-  $('#status').textContent = `${header(c)} binned`
+  $('#status').textContent = `${header(c)} shredded, undo brings it back`
+  clearTimeout(undoing)
+  undoing = setTimeout(() => {
+    binned = null
+    binKey()
+  }, 4000)
+  binKey()
+  renderPile()
+  return shred(sheet, rot)
+}
+
+// a shredder takes the sheet: it squares up over the slit, shrunk to fit it, and is drawn down through it at the
+// blades' steady pace, the strips each tugged a little unevenly so the edge going in comes apart. on the desk the
+// ribbons come out of the bottom of the unit, splay and fall away
+function feedShredder(sheet, rot, slitEl, unit, catcher = null) {
+  const N = 14
+  const r = sheet.getBoundingClientRect()
+  const slit = slitEl.getBoundingClientRect()
+  const base = unit.getBoundingClientRect().bottom
+  const pail = catcher?.getBoundingClientRect()
+  const out = Boolean(pail)
+  const s = Math.min(1, (slit.width - 10) / sheet.offsetWidth)
+  const h = sheet.offsetHeight * s
+  const tx = slit.left + slit.width / 2 - (r.left + r.width / 2)
+  const ty = slit.top - 16 - h - r.top
+  const travel = h + 22 + (out ? base - slit.top + pail.height * 0.7 : 0)
+  const square = 260
+  const run = Math.min(1500, Math.max(460, travel * 1.3))
+  const all = square + run
+  const at = (t) => t / all
+  sound.shred(all / 1000)
+  unit.animate([{ translate: '0 0' }, { translate: '.6px .6px' }, { translate: '0 0' }], { duration: 70, iterations: Math.ceil(run / 70), delay: square })
+  unit.classList.add('eating')
+  unit.querySelector('.led')?.classList.add('red')
+  const pit = (cut) => {
+    const p = document.createElement('div')
+    p.className = 'pit'
+    document.body.append(p)
+    p.animate([{ clipPath: 'inset(0 0 0 0)', easing: 'cubic-bezier(.2, .7, .2, 1)' }, { clipPath: cut, offset: at(square) }, { clipPath: cut }], { duration: all, fill: 'forwards' })
+    return p
+  }
+  const pits = [pit(`inset(0 0 ${innerHeight - slit.top - 2}px 0)`), ...(out ? [pit(`inset(${base}px ${innerWidth - pail.right + 2}px ${innerHeight - pail.bottom + 4}px ${pail.left + 2}px)`)] : [])]
+  if (out) pits[1].classList.add('smoked')
+  sheet.classList.remove('floating', 'carried')
+  sheet.style.transformOrigin = '50% 0'
+  const end = `translate(${tx}px, ${ty}px) scale(${s})`
+  const strips = Array.from({ length: N }, (_, i) => {
+    const lag = Math.random() * 0.06
+    const wob = (Math.random() - 0.5) * 1.6
+    const spread = (i - (N - 1) / 2) * (1.5 + Math.random() * 2.5) / s
+    const down = (k) => `translate(${tx + wob * Math.min(1, k * 8) + spread * s * k * k}px, ${ty + travel * k}px) scale(${s}) rotate(${(spread / 40) * k * k}deg)`
+    const frames = [
+      { transform: `rotate(${rot}deg)`, easing: 'cubic-bezier(.2, .7, .2, 1)' },
+      { transform: end, offset: at(square) },
+      { transform: down(lag * 0.4), offset: at(square + run * lag) },
+      { transform: down(0.5), offset: at(square + run * (0.5 + lag * 0.5)) },
+      { transform: down(0.82), offset: at(square + run * 0.82), opacity: 1 },
+      { transform: down(1), opacity: out ? 0 : 1 },
+    ]
+    return pits.map((p) => {
+      const strip = sheet.cloneNode(true)
+      strip.style.clipPath = `inset(0 calc(${100 - ((i + 1) * 100) / N}% - .5px) 0 calc(${(i * 100) / N}% - .5px))`
+      strip.setAttribute('aria-hidden', 'true')
+      p.append(strip)
+      return strip.animate(frames, { duration: all, fill: 'forwards' }).finished
+    })
+  })
+  sheet.remove()
+  return Promise.all(strips.flat()).finally(() => {
+    pits.forEach((p) => p.remove())
+    unit.classList.remove('eating')
+    unit.querySelector('.led')?.classList.remove('red')
+    if (catcher) heap(catcher)
+  })
+}
+
+// strip-cut: the sheet is fed down through the blades and comes apart into ribbons that splay, curl and drop away
+function shred(sheet, rot) {
+  if (reduced.matches) return sheet.remove()
+  if (bar.classList.contains('up')) return feedShredder(sheet, rot, mouth.querySelector('.slit'), bar)
+  const maw = $('#maw')
+  if (maw?.offsetParent) return feedShredder(sheet, rot, maw.querySelector('.slit'), maw, $('#maw-bin'))
+  const N = 14
+  const r = sheet.getBoundingClientRect()
+  const drop = innerHeight - r.top + 80
+  const feed = 520
+  sound.shred(feed / 1000 + 0.25)
+  sheet.classList.remove('floating', 'carried')
+  const base = `rotate(${rot}deg)`
+  const strips = Array.from({ length: N }, (_, i) => {
+    const strip = sheet.cloneNode(true)
+    const l = (i * 100) / N
+    const rr = 100 - ((i + 1) * 100) / N
+    strip.style.clipPath = `inset(0 calc(${rr}% - .5px) 0 calc(${l}% - .5px))`
+    strip.style.transformOrigin = `${l + 50 / N}% 0`
+    strip.setAttribute('aria-hidden', 'true')
+    sheet.after(strip)
+    const spread = (i - (N - 1) / 2) * (2 + Math.random() * 2.5)
+    const curl = (Math.random() - 0.5) * 22
+    const lag = Math.random() * 60
+    return strip.animate([
+      { transform: base },
+      { transform: `${base} translate(0, ${r.height * 0.55}px)`, offset: 0.45 },
+      { transform: `${base} translate(${spread}px, ${r.height * 0.75}px) rotate(${curl * 0.3}deg)`, offset: 0.62, opacity: 1 },
+      { transform: `${base} translate(${spread * 3.5}px, ${drop}px) rotate(${curl}deg)`, opacity: 0 },
+    ], { duration: feed + 620, delay: lag, easing: 'cubic-bezier(.45, .05, .75, .6)', fill: 'forwards' }).finished.finally(() => strip.remove())
+  })
+  sheet.remove()
+  return Promise.all(strips)
+}
+
+// the fax on the wall keeps the sheets worth printing: a sheet thrown right drops into its hopper, its keys print what
+// is in it (or every sheet, while it is empty), and a sheet clicked in it opens to be read, kept, binned or trayed
+const spoolOn = () => Boolean($('#spool')?.offsetParent) && !narrow.matches
+function spool(sheet, c) {
+  state.log = state.log.filter((x) => x !== c)
+  state.spool = [...state.spool.filter((x) => x !== c), c]
+  tally()
+  transport()
+  renderPile()
+  $('#status').textContent = `${header(c)} queued in the fax`
   sound.slide()
-  sheet.animate([{}, { transform: `translateX(${dir * innerWidth * 0.8}px) translateY(60px) rotate(${rot + dir * 18}deg)`, opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' })
-    .finished.finally(() => sheet.remove())
+  // the new sheet's place in the hopper is laid out first, hidden, so the sheet in the hand lands exactly there
+  renderSpool()
+  const slot = $('#spool-stack').lastElementChild
+  const card = slot?.querySelector('.card')
+  if (!card || reduced.matches) return sheet.remove(), sound.land()
+  slot.style.visibility = 'hidden'
+  post(sheet, card).finally(() => {
+    slot.style.visibility = ''
+    sheet.remove()
+    sound.land()
+  })
+}
+
+// a sheet goes into the hopper the way a letter goes into a mail slot: it rises clear of the hopper, shrinking to its
+// width, then slides straight down into it, cut off at the smoked front's edge as it goes behind
+function post(sheet, card) {
+  const to = card.getBoundingClientRect()
+  const lip = $('#spool .lip').getBoundingClientRect().top
+  const r = sheet.getBoundingClientRect()
+  const k = to.width / sheet.offsetWidth
+  const H = sheet.offsetHeight
+  const over = lip - H * k - 6
+  const cut = (top) => `inset(0 0 ${Math.max(0, H - (lip - top) / k)}px 0)`
+  const dx = to.left - r.left
+  sheet.style.transformOrigin = '0 0'
+  return sheet.animate([
+    { transform: 'none', clipPath: 'inset(0 0 0 0)', easing: 'cubic-bezier(.3, .6, .3, 1)' },
+    { transform: `translate(${dx}px, ${over - r.top}px) scale(${k})`, clipPath: cut(over), offset: 0.5, easing: 'cubic-bezier(.45, 0, .7, 1)' },
+    { transform: `translate(${dx}px, ${to.top - r.top}px) scale(${k})`, clipPath: cut(to.top) },
+  ], { duration: 720, fill: 'forwards' }).finished
+}
+
+// the hopper shows the last few sheets in it as they are, the real sheet shrunk to the hopper's width, each one
+// standing a little higher than the one in front of it
+function renderSpool() {
+  const stack = $('#spool-stack')
+  if (!stack) return
+  const shown = state.spool.slice(-5)
+  stack.innerHTML = shown.map((c, i) => `<div class="tab" data-code="${c.code}" style="top:${64 - (shown.length - 1 - i) * 6}px"><div class="card"><pre class="sheet">${toHTML(compose(c, sheetWidth()), { interactive: false })}</pre></div></div>`).join('')
+  for (const tab of stack.children) {
+    const card = tab.firstChild
+    card.style.transform = `scale(${tab.clientWidth / card.offsetWidth})`
+  }
+  $('#spool-n').textContent = String(state.spool.length).padStart(2, '0')
+}
+
+// a sheet in the hopper opens to be read like one from the tray, and goes back into the hopper after
+$('#spool-stack')?.addEventListener('click', (e) => {
+  const tab = e.target.closest('.tab')
+  const c = tab && state.spool.find((x) => x.code === tab.dataset.code)
+  if (c) float(c, tab, null, 'spool')
+})
+
+function intoPocket(sheet, tab) {
+  const card = tab.querySelector('.card')
+  if (!card || reduced.matches) return sheet.remove(), (tab.style.visibility = '')
+  post(sheet, card).finally(() => (sheet.remove(), (tab.style.visibility = ''), sound.land()))
+}
+
+// the fax keys send the spooled sheets (or every sheet, while none are spooled) to a printer in another world, ours: the rift opens behind the scan glass, each sheet
+// is drawn down through the slot past the bar of light, and then the print dialog comes up. the sheets come back
+// out into the tray afterwards, so nothing sent is lost
+let faxing = false
+async function fax(per) {
+  if (faxing) return
+  const sending = state.spool.length > 0
+  const unit = $('#spool')
+  const tabs = [...$('#spool-stack').children].reverse()
+  const beam = $('#spool-beam')
+  faxing = true
+  unit.classList.add('sending')
+  $('#spool-led').classList.add('green')
+  const gap = 320
+  const n = Math.max(1, tabs.length)
+  sound.fax?.((gap * n + 600) / 1000)
+  if (!reduced.matches) {
+    tabs.forEach((t, i) => t.animate([{ transform: 'none' }, { transform: 'translateY(130px)' }], { duration: 480, delay: 200 + i * gap, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' }))
+    for (let i = 0; i < n; i++) beam.animate([{ left: '-24px', opacity: 1 }, { left: '100%', opacity: 1 }], { duration: 420, delay: 320 + i * gap, easing: 'cubic-bezier(.45, 0, .55, 1)' })
+    await new Promise((r) => setTimeout(r, 200 + n * gap + 520))
+  }
+  printCards(per)
+  if (sending) (state.log = [...state.log, ...state.spool]), (state.spool = [])
+  unit.classList.remove('sending')
+  $('#spool-led').classList.remove('green')
+  faxing = false
+  renderSpool()
+  renderPile()
+  tally()
+  transport()
+  $('#status').textContent = 'faxed to your printer'
+}
+renderSpool()
+
+// the bin key: lit while a sheet is out of the drawer, blinking while the last binned sheet can still come back
+let binned = null
+let undoing = 0
+const ICON = {
+  bin: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>',
+  undo: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
+}
+function binKey() {
+  const b = $('#bin')
+  b.disabled = !floating && !binned
+  const undo = binned && !floating
+  b.querySelector('svg').innerHTML = undo ? ICON.undo : ICON.bin
+  b.setAttribute('aria-label', undo ? 'bring back the shredded sheet' : 'shred the open sheet')
+  bar.classList.toggle('up', narrow.matches && Boolean(floating || binned))
+  bar.classList.toggle('undoing', Boolean(binned))
+}
+
+// what the shredder has eaten settles in its smoked bin, a handful of ribbon ends per sheet; undo fishes the last back
+const heaps = []
+// a strip cut through a printed line carries a few broken runs of ink, grey and now and then red, never evenly spaced
+function scrap(len) {
+  const runs = []
+  for (let at = Math.random() * 14; at < len - 4; at += 6 + Math.random() * 22) {
+    const end = Math.min(len, at + 3 + Math.random() * 16)
+    const ink = Math.random() < 0.2 ? 'rgb(190 50 40 / .5)' : 'rgb(50 46 40 / .42)'
+    runs.push(`transparent ${at.toFixed(1)}px, ${ink} ${at.toFixed(1)}px ${end.toFixed(1)}px, transparent ${end.toFixed(1)}px`)
+    at = end
+  }
+  return runs.length ? `linear-gradient(90deg, ${runs.join(', ')})` : 'none'
+}
+function heap(catcher) {
+  const pile = catcher.querySelector('.heap')
+  const level = Math.min(90, heaps.length * 7)
+  const batch = Array.from({ length: 12 }, () => {
+    const bit = document.createElement('i')
+    const len = 80 + Math.random() * 90
+    bit.style.cssText = `left:${Math.random() * 70 - 15}%;bottom:${Math.random() * (10 + level)}px;width:${len}px;height:${8 + Math.random() * 5}px;rotate:${(Math.random() - 0.5) * 150}deg`
+    bit.style.setProperty('--ink', scrap(len))
+    pile.append(bit)
+    return bit
+  })
+  heaps.push(batch)
+  while (heaps.length > 16) heaps.shift().forEach((b) => b.remove())
+}
+
+function unbin() {
+  if (!reduced.matches && $('#maw')?.offsetParent && heaps.length) heaps.pop().forEach((b) => b.remove())
+  const { c, at } = binned
+  binned = null
+  clearTimeout(undoing)
+  state.log.splice(Math.min(at, state.log.length), 0, c)
+  renderPile()
+  tally()
+  transport()
+  binKey()
+  display(state.hanging ? tag(state.hanging) : '')
+  $('#status').textContent = `${header(c)} back in the drawer`
 }
 
 // on a phone the loose sheet settles into the top of the list of earlier sheets
 function intoList(sheet, c) {
-  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect().top]))
+  const before = new Map([...document.querySelectorAll('#pile .card')].map((b) => [b.dataset.code, b.getBoundingClientRect()]))
   const from = sheet.getBoundingClientRect()
   renderPile()
   if (!$(`#pile [data-code="${c.code}"]`)) return sheet.remove()
@@ -563,7 +904,8 @@ function intoList(sheet, c) {
       sheet.animate([{}, { left: `${to.left}px`, top: `${to.top}px`, transform: 'none', clipPath: `inset(0 0 ${Math.max(0, from.height - to.height)}px 0)`, opacity: 0.7 }], { ...ease, fill: 'forwards' })
         .finished.finally(() => (sheet.remove(), (b.style.visibility = '')))
     } else if (before.has(b.dataset.code)) {
-      b.animate([{ transform: `translateY(${before.get(b.dataset.code) - to.top}px)` }, { transform: 'none' }], ease)
+      const was = before.get(b.dataset.code)
+      b.animate([{ transform: `translate(${was.left - to.left}px, ${was.top - to.top}px)` }, { transform: 'none' }], ease)
     }
   }
 }
@@ -576,7 +918,7 @@ function fit(per, lines, cols) {
 }
 
 function printCards(per) {
-  const cards = state.log.filter((c) => c.system === state.system)
+  const cards = (state.spool.length ? state.spool : state.log).filter((c) => c.system === state.system)
   if (!cards.length) return
   const width = (c) => (per === 4 && c.system === 'ose' ? 40 : 64)
   const cut = (c) => {
@@ -604,8 +946,24 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'rew') flip(-1)
   else if (t.id === 'ff') flip(1)
   else if (t.dataset.print) printCards(Number(t.dataset.print))
+  else if (t.dataset.fax) fax(Number(t.dataset.fax))
 })
 $('#roll').addEventListener('click', () => roll())
+$('#bin').addEventListener('click', () => (floating ? floating.away() : binned && unbin()))
+// on a phone the view key slides the machine up out of the way so the sheet fills the screen, and back down again
+const atSheet = () => scrollY > 40 && scrollY > (document.documentElement.scrollHeight - innerHeight) / 2
+function viewKey() {
+  const there = atSheet()
+  $('#view').classList.toggle('down', there)
+  $('#view').setAttribute('aria-label', there ? 'scroll back to the machine' : 'scroll to the sheet')
+}
+$('#view').addEventListener('click', () => {
+  const to = atSheet() ? 0 : document.documentElement.scrollHeight
+  scrollTo({ top: to, behavior: reduced.matches ? 'auto' : 'smooth' })
+})
+addEventListener('scroll', viewKey, { passive: true })
+mouth.addEventListener('click', () => floating?.away())
+$('#unshred').addEventListener('click', () => binned && unbin())
 async function copyText(text) {
   if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(text)
   const t = Object.assign(document.createElement('textarea'), { value: text })
@@ -648,15 +1006,34 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'r') roll()
   if (!e.defaultPrevented && (e.key === 'ArrowLeft' || e.key === '[')) flip(-1)
   if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === ']')) flip(1)
-  if (e.key === 'p') (e.preventDefault(), printCards(2))
+  if (e.key === 'p') (e.preventDefault(), spoolOn() ? fax(2) : printCards(2))
 })
 let wheelAt = 0
 $('.tray').addEventListener('wheel', (e) => {
+  if (narrow.matches) return
   e.preventDefault()
   if (performance.now() - wheelAt < 160 || Math.abs(e.deltaY) < 4) return
   wheelAt = performance.now()
   flip(e.deltaY > 0 ? -1 : 1)
 }, { passive: false })
+
+// the phone drawer scrolls itself under a finger or a trackpad; a mouse drags it, and a drag is not a tap
+let dragged = false
+$('#pile').addEventListener('pointerdown', (e) => {
+  const pile = e.currentTarget
+  if (!narrow.matches || e.pointerType !== 'mouse' || e.button !== 0) return
+  const x0 = e.clientX
+  const left0 = pile.scrollLeft
+  dragged = false
+  const move = (m) => {
+    if (Math.abs(m.clientX - x0) > 5) dragged = true
+    if (dragged) pile.scrollLeft = left0 - (m.clientX - x0)
+  }
+  const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up))
+  addEventListener('pointermove', move)
+  addEventListener('pointerup', up)
+})
+$('#pile').addEventListener('click', (e) => dragged && (e.stopPropagation(), e.preventDefault(), (dragged = false)), true)
 narrow.addEventListener('change', () => (renderPile(), state.hanging && hang(state.hanging, false)))
 addEventListener('popstate', () => {
   const c = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
@@ -666,7 +1043,9 @@ addEventListener('popstate', () => {
 })
 
 // the tallest sheet in a sample of every class, plus the card's top and bottom padding in lines
-document.documentElement.style.setProperty('--rows', String(Math.max(...classes.flatMap((k) => Array.from({ length: 40 }, () => compose(generate(freshCode(k)), 64).length))) + 2.2))
+const tallest = (width) => Math.max(...classes.flatMap((k) => Array.from({ length: 40 }, () => compose(generate(freshCode(k)), width).length)))
+document.documentElement.style.setProperty('--rows', String(tallest(64) + 2.2))
+document.documentElement.style.setProperty('--rows-n', String(tallest(40) + 1.5))
 const sheetParam = byCode(new URLSearchParams(location.search).get('sheet') ?? '')
 const fromURL = sheetParam?.system === state.system ? sheetParam : null
 renderKeys()
