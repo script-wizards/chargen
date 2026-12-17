@@ -961,7 +961,7 @@ function reset() {
   $('#status').textContent = 'reset, the machine is empty'
   const clear = () => (scraps.forEach((b) => b.remove()), el?.remove(), renderPile(), renderSpool())
   if (reduced.matches) return clear()
-  sound.feed(36, 0.016)
+  sound.reset(0.6)
   const out = { duration: 560, easing: 'cubic-bezier(.5, 0, .8, .4)', fill: 'forwards' }
   const slot = $('#feed').getBoundingClientRect().top
   const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--cab-zoom')) || 1

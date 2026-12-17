@@ -153,6 +153,40 @@ export const sound = {
     this.noise(t + all, { freq: 2600, q: 1.6, gain: 0.06, dur: 0.02 })
     this.noise(t + all, { freq: 220, type: 'lowpass', q: 0.7, gain: 0.07, dur: 0.03 })
   },
+  // the whole wall drawn back into the machine: a vacuum whoosh climbing as it pulls, a motor spinning up under it,
+  // the counter's drums ratcheting back to zero, and a relay that clunks shut when it is empty
+  reset(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime + 0.01
+    const end = t + dur
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.buf
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 1.1
+    bp.frequency.setValueAtTime(260, t)
+    bp.frequency.exponentialRampToValueAtTime(3400, end)
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.16, end - 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, end + 0.03)
+    src.connect(bp).connect(g).connect(this.dest ?? this.ctx.destination)
+    src.start(t, Math.random() * 0.3, dur + 0.1)
+    const motor = this.ctx.createOscillator()
+    motor.type = 'sawtooth'
+    motor.frequency.setValueAtTime(55, t)
+    motor.frequency.exponentialRampToValueAtTime(240, end)
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 900
+    motor.connect(lp).connect(this.out(t, 0.03, dur * 0.7, 0.04, dur * 0.3 - 0.02))
+    motor.start(t)
+    motor.stop(end + 0.1)
+    for (let k = 0, at = 0.12; at < dur - 0.04; k++, at += Math.max(0.022, 0.07 - k * 0.006)) this.tock(t + at, 0.8)
+    this.noise(end, { freq: 120, type: 'lowpass', q: 0.8, gain: 0.95, dur: 0.08 })
+    this.noise(end, { freq: 1900, q: 2.5, gain: 0.14, dur: 0.02 })
+    this.noise(end + 0.035, { freq: 3200, q: 3, gain: 0.04, dur: 0.012 })
+  },
   // a fax handshake from the other side: two answering tones and a warbling burst of carrier
   fax(dur) {
     if (!this.ready()) return
