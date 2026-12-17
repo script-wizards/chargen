@@ -977,6 +977,9 @@ function reset() {
   shred(sheet, 0)
 }
 
+// about as long as the shredder takes to eat a sheet, run the other way
+const RISE = 260
+const KNIT = 460
 // the scraps fly back up out of the bin and into the shredder, and come out of the top of the slit as strips that
 // close up into the whole sheet, which lifts into the hand, open to be read
 function respit(c, maw, pc, batch) {
@@ -990,10 +993,11 @@ function respit(c, maw, pc, batch) {
     const dx = pail.left + pail.width / 2 - (r.left + r.width / 2) + (Math.random() - 0.5) * 40
     const dy = pail.top - (r.top + r.height / 2)
     return bit.animate([{ translate: '0 0', opacity: 1 }, { translate: `${dx * 0.6}px ${dy * 0.7}px`, opacity: 1, offset: 0.7 }, { translate: `${dx}px ${dy}px`, opacity: 0 }],
-      { duration: 420, delay: i * 18, easing: 'cubic-bezier(.45, 0, .8, .5)', fill: 'forwards' }).finished
+      { duration: RISE, delay: i * 8, easing: 'cubic-bezier(.45, 0, .8, .5)', fill: 'forwards' }).finished
   })
-  sound.unshred(0.42 + batch.length * 0.018, 0.82)
-  maw.animate([{ translate: '0 0' }, { translate: '.6px .6px' }, { translate: '0 0' }], { duration: 70, iterations: 12, delay: 200 })
+  const rise = (RISE + batch.length * 8) / 1000
+  sound.unshred(rise, KNIT / 1000)
+  maw.animate([{ translate: '0 0' }, { translate: '.6px .6px' }, { translate: '0 0' }], { duration: 70, iterations: Math.ceil((rise * 1000 + KNIT - 120) / 70), delay: 120 })
   Promise.all(up).then(() => {
     batch.forEach((b) => b.remove())
     const sheet = document.createElement('div')
@@ -1027,7 +1031,7 @@ function respit(c, maw, pc, batch) {
         { transform: `translate(${spread * 1.4}px, ${rise * 0.45}px) scale(${s}) rotate(${curl * 0.6}deg)`, offset: 0.35 + lag },
         { transform: `translate(${spread * 0.5}px, ${rise * 0.06}px) scale(${s}) rotate(${curl * 0.15}deg)`, offset: 0.75 },
         { transform: `scale(${s})` },
-      ], { duration: 820, easing: 'cubic-bezier(.25, .6, .3, 1)', fill: 'forwards' }).finished
+      ], { duration: KNIT, easing: 'cubic-bezier(.25, .6, .3, 1)', fill: 'forwards' }).finished
     })
     return Promise.all(strips).then(() => {
       led?.classList.remove('green')
