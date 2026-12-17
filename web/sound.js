@@ -123,6 +123,36 @@ export const sound = {
     this.hum(t, { freqs: [[[0, dur + 0.2], 96]], gain: 0.012, attack: 0.03, hold: dur, dur: 0.1, type: 'sawtooth' })
     for (let at = 0.05; at < dur; at += 0.012 + Math.random() * 0.014) this.noise(t + at, { dur: 0.01, freq: 1400 + Math.random() * 2600, q: 1.2, gain: 0.02 + Math.random() * 0.05 })
   },
+  // the shredder run backwards: the motor winds up in reverse while the scraps rattle back up into it, then the strips
+  // close with a swell that cuts off sharp, the way a reversed sound does, under a soft rising shimmer
+  unshred(rise, knit) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    const all = rise + knit
+    const motor = this.ctx.createOscillator()
+    motor.type = 'sawtooth'
+    motor.frequency.setValueAtTime(70, t)
+    motor.frequency.exponentialRampToValueAtTime(130, t + all)
+    motor.connect(this.out(t, 0.01, 0.06, 0.06, all - 0.06))
+    motor.start(t)
+    motor.stop(t + all + 0.1)
+    this.noise(t, { freq: 180, type: 'lowpass', q: 0.9, gain: 0.32, attack: 0.08, hold: all - 0.1, dur: 0.06, into: this.wobble(t, t + all + 0.1, 36, 0.5) })
+    for (let at = 0.02; at < rise; at += 0.03 - (0.02 * at) / rise + Math.random() * 0.012)
+      this.noise(t + at, { dur: 0.01, freq: 1600 + Math.random() * 2600, q: 1.2, gain: 0.015 + Math.random() * 0.04 })
+    const swell = this.ctx.createGain()
+    swell.gain.setValueAtTime(0.0001, t + rise)
+    swell.gain.exponentialRampToValueAtTime(1, t + all)
+    swell.gain.setValueAtTime(0.0001, t + all + 0.01)
+    this.noise(t + rise, { freq: 3200, type: 'highpass', q: 0.5, gain: 0.05, hold: knit, dur: 0.02, into: swell })
+    const glint = this.ctx.createOscillator()
+    glint.frequency.setValueAtTime(660, t + rise)
+    glint.frequency.exponentialRampToValueAtTime(1980, t + all)
+    glint.connect(this.out(t + rise, 0.005, knit * 0.8, 0.12, knit * 0.2 - 0.02))
+    glint.start(t + rise)
+    glint.stop(t + all + 0.2)
+    this.noise(t + all, { freq: 2600, q: 1.6, gain: 0.06, dur: 0.02 })
+    this.noise(t + all, { freq: 220, type: 'lowpass', q: 0.7, gain: 0.07, dur: 0.03 })
+  },
   // a fax handshake from the other side: two answering tones and a warbling burst of carrier
   fax(dur) {
     if (!this.ready()) return
