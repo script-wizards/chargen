@@ -82,14 +82,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6);
   transition: transform 30ms, box-shadow 30ms, background 30ms;
 }
-.key:hover { color: #fff; }
+.key:not(:disabled):hover { color: #fff; }
 .key:active, .key.down, .keys .key[aria-pressed="true"], #mute[aria-pressed="true"] {
-  transform: translateY(1px); background: linear-gradient(180deg, #1d1d1d, #191919);
+  transform: translateY(1px);
   box-shadow: inset 0 2px 3px rgb(0 0 0 / .6), inset 0 -1px 0 rgb(255 255 255 / .03), 0 0 0 #000;
 }
-.key:disabled { color: #55524d; cursor: default; }
-.key:disabled:active { transform: none; }
-.key:disabled svg { opacity: .5; }
+/* a key that can't act keeps its face, like a real one: it just doesn't travel */
+.key:disabled { cursor: default; }
+.key:disabled:active { transform: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
 
 .tkey { height: 58px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0 12px; }
 .tkey svg { width: 18px; height: 18px; }
@@ -128,10 +128,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .mini svg { width: 16px; height: 20px; overflow: visible; }
 #copy svg, #mute svg, #reset svg, #view svg { width: 16px; height: 16px; }
 #reset { color: #f4e4d8; background: linear-gradient(180deg, #a52a1f, #84200f); box-shadow: inset 0 1px 0 rgb(255 200 180 / .28), inset 0 -3px 0 rgb(40 0 0 / .4), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
-#reset:hover { color: #fff; }
-#reset:active, #reset.down { background: linear-gradient(180deg, #a52a1f, #84200f); box-shadow: inset 0 2px 3px rgb(40 0 0 / .6), inset 0 -1px 0 rgb(255 200 180 / .06), 0 0 0 #000; }
-#reset:disabled { color: #f4e4d8; }
-#reset:disabled svg { opacity: 1; }
+#reset:not(:disabled):hover { color: #fff; }
+#reset:active, #reset.down { box-shadow: inset 0 2px 3px rgb(40 0 0 / .6), inset 0 -1px 0 rgb(255 200 180 / .06), 0 0 0 #000; }
+#reset:disabled:active { box-shadow: inset 0 1px 0 rgb(255 200 180 / .28), inset 0 -3px 0 rgb(40 0 0 / .4), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
 .labeled.view { display: none; }
 #view svg { transition: transform .2s var(--ease); }
 #view.down svg { transform: rotate(180deg); }

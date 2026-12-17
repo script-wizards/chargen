@@ -148,8 +148,8 @@ svg.cables { display: none; }
 .spool .rrow { gap: 10px; }
 .spool .rrow .row { gap: 6px; padding: 4px; border-radius: 5px; background: linear-gradient(180deg, #b3aa92, #c6bda6); box-shadow: inset 0 1px 2px rgb(0 0 0 / .35), 0 1px 0 rgb(255 255 255 / .5); }
 .spool .key { width: 42px; height: 30px; border-radius: 4px; color: #5d5647; background: linear-gradient(180deg, #e6dfcd, #d3cab4 70%, #c7bea6); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 -2px 0 rgb(0 0 0 / .1), 0 1px 0 #857c66, 0 2px 2px rgb(0 0 0 / .25); }
-.spool .key:hover { color: #3a352c; }
-.spool .key:active { transform: translateY(1px); background: linear-gradient(180deg, #d3cab4, #dcd4c0); box-shadow: inset 0 1px 2px rgb(0 0 0 / .25), 0 0 0 #000; }
+.spool .key:not(:disabled):hover { color: #3a352c; }
+.spool .key:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgb(0 0 0 / .25), 0 0 0 #000; }
 .spool .key .tp { stroke: currentColor; stroke-width: 1.2; }
 .spool .key .cd { fill-opacity: .1; }
 .spool .vfd.spool-n { height: 30px; line-height: 26px; font-size: 18px; }
