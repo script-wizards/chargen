@@ -283,7 +283,7 @@ async function roll(c = pick(), push = true) {
   $('#feed .card')?.getAnimations().forEach((a) => a.finish())
   const ripping = Boolean($('#feed .card'))
   state.log = [...state.log.filter((x) => x !== c), c]
-  if (ripping && narrow.matches && !reduced.matches) return slideDown(() => (tear(c), feed(c, push)))
+  if (ripping && narrow.matches && !reduced.matches) return slideDown(() => id === rolling && (tear(c), feed(c, push)))
   tear(c)
   if (ripping && !reduced.matches) await new Promise((r) => setTimeout(r, 300))
   if (id === rolling) return feed(c, push)
@@ -938,6 +938,8 @@ const resettable = () => Boolean(state.log.length || state.spool.length || heaps
 function reset() {
   if (floating || !resettable()) return
   press($('#reset'))
+  // a roll still on its way in is called off, or its sheet would hang on a machine that has just been emptied
+  rolling++
   const scraps = heaps.flat()
   const tabs = [...document.querySelectorAll('#spool-stack .tab')]
   const stubs = [...$('#pile').children]
