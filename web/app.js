@@ -293,9 +293,9 @@ function flipTarget(dir) {
   return state.log[i + dir] ?? (dir < 0 ? state.log[i] : undefined)
 }
 
-// the counter is the print queue: what is spooled, or while nothing is, every sheet still on the machine
+// the counter is every sheet still on the machine; the fax keeps its own count
 function tally() {
-  const digits = String(state.spool.length || state.log.length).padStart(3, '0')
+  const digits = String(state.log.length).padStart(3, '0')
   document.querySelectorAll('#count .wheel').forEach((w, k) => w.style.setProperty('--d', digits[k]))
 }
 
