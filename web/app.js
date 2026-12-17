@@ -905,6 +905,7 @@ function heap(catcher, entry = shredded.at(-1)) {
   topmost()
   if (entry && !entry.batch) entry.batch = batch
   while (heaps.length > 16) heaps.shift().forEach((b) => b.remove())
+  binKey()
 }
 
 // the newest sheet's scraps lift highest when the pointer is over the bin: they are the ones a click brings back
