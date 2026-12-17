@@ -533,23 +533,30 @@ function float(c, pc, enter = null, home = 'tray', from = pc.getBoundingClientRe
   }
   // dir 1 is the next stub along the drawer (older), -1 the one before it; past either end the sheet settles back
   const page = (dir) => {
-    const stubs = [...$('#pile').children]
+    const stubs = home === 'spool' ? [...$('#spool-stack').children].reverse() : [...$('#pile').children]
     const next = stubs[stubs.indexOf(pc) + dir]
     done(true)
     pc.style.visibility = ''
-    if (!next) return sheet.remove(), float(c, pc, 0)
+    if (!next) return sheet.remove(), float(c, pc, 0, home)
     sound.slide()
     if (reduced.matches) sheet.remove()
     else sheet.animate([{}, { transform: `translateX(${-dir * innerWidth * 0.8}px) rotate(${-dir * 6}deg)`, opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' }).finished.finally(() => sheet.remove())
-    float(byCode(next.dataset.code), next, dir)
+    float(byCode(next.dataset.code), next, dir, home)
   }
   const outside = (e) => !sheet.contains(e.target) && !e.target.closest('#pile, .binbar') && back()
   const keys = (e) => {
     if (e.key === 'Escape' || e.key === 'Enter') e.preventDefault(), back()
+    if (home === 'spool' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) e.preventDefault(), page(e.key === 'ArrowRight' ? 1 : -1)
     if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), away()
   }
   document.addEventListener('pointerdown', outside, true)
   sheet.addEventListener('keydown', keys)
+  if (home === 'spool') sheet.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    if (performance.now() - riffled < 200 || Math.abs(e.deltaY) < 4) return
+    riffled = performance.now()
+    page(e.deltaY > 0 ? 1 : -1)
+  }, { passive: false })
   sheet.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     const r = sheet.getBoundingClientRect()
@@ -794,6 +801,23 @@ $('#spool-stack')?.addEventListener('click', (e) => {
   if (c) float(c, tab, null, 'spool')
 })
 
+// the fax's queue riffles under the wheel like the tray: the front sheet goes to the back of the hopper, or the back
+// one comes to the front, so every queued sheet takes its turn on top
+let riffled = 0
+$('#spool')?.addEventListener('wheel', (e) => {
+  if (narrow.matches || state.spool.length < 2) return
+  e.preventDefault()
+  if (performance.now() - riffled < 160 || Math.abs(e.deltaY) < 4) return
+  riffled = performance.now()
+  const q = state.spool
+  state.spool = e.deltaY > 0 ? [q.at(-1), ...q.slice(0, -1)] : [...q.slice(1), q[0]]
+  renderSpool()
+  const front = $('#spool-stack').lastElementChild
+  if (!reduced.matches) front?.animate([{ translate: '0 -34px' }, { translate: '0 0' }], { duration: 220, easing: 'cubic-bezier(.2, .7, .3, 1)' })
+  sound.slide()
+  $('#status').textContent = `${header(state.spool.at(-1))} on top of the fax`
+}, { passive: false })
+
 function intoPocket(sheet, tab) {
   const card = tab.querySelector('.card')
   if (!card || reduced.matches) return sheet.remove(), (tab.style.visibility = '')
@@ -919,7 +943,7 @@ function respit(c, maw, pc, batch) {
     return bit.animate([{ translate: '0 0', opacity: 1 }, { translate: `${dx * 0.6}px ${dy * 0.7}px`, opacity: 1, offset: 0.7 }, { translate: `${dx}px ${dy}px`, opacity: 0 }],
       { duration: 420, delay: i * 18, easing: 'cubic-bezier(.45, 0, .8, .5)', fill: 'forwards' }).finished
   })
-  sound.feed(10, 0.05)
+  sound.unshred(0.42 + batch.length * 0.018, 0.82)
   maw.animate([{ translate: '0 0' }, { translate: '.6px .6px' }, { translate: '0 0' }], { duration: 70, iterations: 12, delay: 200 })
   Promise.all(up).then(() => {
     batch.forEach((b) => b.remove())
