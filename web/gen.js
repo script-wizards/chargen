@@ -136,11 +136,16 @@ export function generate(code) {
   if (n === null) return null
   const r = dice(n)
   const wanted = classes[(n >>> 27) - 1]
-  const roll = () => Object.fromEntries(SCORES.map((k) => [k, [r.d(6), r.d(6), r.d(6), r.d(6)].sort((a, b) => a - b).slice(1).reduce((a, b) => a + b)]))
+  let thrown = null
+  const roll = () => {
+    thrown = Object.fromEntries(SCORES.map((k) => [k, [r.d(6), r.d(6), r.d(6), r.d(6)]]))
+    return Object.fromEntries(SCORES.map((k) => [k, [...thrown[k]].sort((a, b) => a - b).slice(1).reduce((a, b) => a + b)]))
+  }
 
   let s = roll()
-  if (wanted) for (let i = 0; i < 20 && allowed[wanted] && !allowed[wanted](s); i++) s = roll()
-  if (wanted && allowed[wanted] && !allowed[wanted](s)) s = Object.fromEntries(SCORES.map((k) => [k, 13]))
+  let rerolls = 0
+  if (wanted) for (; rerolls < 20 && allowed[wanted] && !allowed[wanted](s); rerolls++) s = roll()
+  if (wanted && allowed[wanted] && !allowed[wanted](s)) (s = Object.fromEntries(SCORES.map((k) => [k, 13]))), (thrown = null)
   const open = classes.filter((k) => !allowed[k] || allowed[k](s))
   const best = Math.max(...open.map((k) => prime[k](s)))
   const cls = wanted ?? r.pick(open.filter((k) => prime[k](s) === best))
@@ -193,6 +198,7 @@ export function generate(code) {
     gold: r.d(6) + r.d(6) + r.d(6),
     kit,
     used,
+    rolled: { dice: thrown, rerolls },
   }
 }
 
