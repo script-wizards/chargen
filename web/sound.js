@@ -110,6 +110,97 @@ export const sound = {
     if (!this.ready()) return
     this.noise(this.ctx.currentTime, { dur: 0.22, freq: 1800, q: 0.6, gain: 0.04, attack: 0.08 })
   },
+  rattle(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    for (let at = 0; at < dur; at += 0.016 + Math.random() * 0.02) this.noise(t + at, { dur: 0.007, freq: 2400 + Math.random() * 3200, q: 2.2, gain: 0.012 + Math.random() * 0.03 })
+  },
+  // a strip-cut shredder: the motor's growl and the blades chewing paper
+  shred(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    this.noise(t, { freq: 160, type: 'lowpass', q: 0.9, gain: 0.5, attack: 0.03, hold: dur, dur: 0.12, into: this.wobble(t, t + dur + 0.2, 42, 0.5) })
+    this.hum(t, { freqs: [[[0, dur + 0.2], 96]], gain: 0.012, attack: 0.03, hold: dur, dur: 0.1, type: 'sawtooth' })
+    for (let at = 0.05; at < dur; at += 0.012 + Math.random() * 0.014) this.noise(t + at, { dur: 0.01, freq: 1400 + Math.random() * 2600, q: 1.2, gain: 0.02 + Math.random() * 0.05 })
+  },
+  // the shredder run backwards: the motor winds up in reverse while the scraps rattle back up into it, then the strips
+  // close with a swell that cuts off sharp, the way a reversed sound does, under a soft rising shimmer
+  unshred(rise, knit) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    const all = rise + knit
+    const motor = this.ctx.createOscillator()
+    motor.type = 'sawtooth'
+    motor.frequency.setValueAtTime(70, t)
+    motor.frequency.exponentialRampToValueAtTime(130, t + all)
+    motor.connect(this.out(t, 0.01, 0.06, 0.06, all - 0.06))
+    motor.start(t)
+    motor.stop(t + all + 0.1)
+    this.noise(t, { freq: 180, type: 'lowpass', q: 0.9, gain: 0.32, attack: 0.08, hold: all - 0.1, dur: 0.06, into: this.wobble(t, t + all + 0.1, 36, 0.5) })
+    for (let at = 0.02; at < rise; at += 0.03 - (0.02 * at) / rise + Math.random() * 0.012)
+      this.noise(t + at, { dur: 0.01, freq: 1600 + Math.random() * 2600, q: 1.2, gain: 0.015 + Math.random() * 0.04 })
+    const swell = this.ctx.createGain()
+    swell.gain.setValueAtTime(0.0001, t + rise)
+    swell.gain.exponentialRampToValueAtTime(1, t + all)
+    swell.gain.setValueAtTime(0.0001, t + all + 0.01)
+    this.noise(t + rise, { freq: 3200, type: 'highpass', q: 0.5, gain: 0.05, hold: knit, dur: 0.02, into: swell })
+    const glint = this.ctx.createOscillator()
+    glint.frequency.setValueAtTime(660, t + rise)
+    glint.frequency.exponentialRampToValueAtTime(1980, t + all)
+    glint.connect(this.out(t + rise, 0.005, knit * 0.8, 0.12, knit * 0.2 - 0.02))
+    glint.start(t + rise)
+    glint.stop(t + all + 0.2)
+    this.noise(t + all, { freq: 2600, q: 1.6, gain: 0.06, dur: 0.02 })
+    this.noise(t + all, { freq: 220, type: 'lowpass', q: 0.7, gain: 0.07, dur: 0.03 })
+  },
+  // the whole wall drawn back into the machine: a vacuum whoosh climbing as it pulls, a motor spinning up under it,
+  // the counter's drums ratcheting back to zero, and a relay that clunks shut when it is empty
+  reset(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime + 0.01
+    const end = t + dur
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.buf
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 1.1
+    bp.frequency.setValueAtTime(260, t)
+    bp.frequency.exponentialRampToValueAtTime(3400, end)
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.16, end - 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, end + 0.03)
+    src.connect(bp).connect(g).connect(this.dest ?? this.ctx.destination)
+    src.start(t, Math.random() * 0.3, dur + 0.1)
+    const motor = this.ctx.createOscillator()
+    motor.type = 'sawtooth'
+    motor.frequency.setValueAtTime(55, t)
+    motor.frequency.exponentialRampToValueAtTime(240, end)
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 900
+    motor.connect(lp).connect(this.out(t, 0.03, dur * 0.7, 0.04, dur * 0.3 - 0.02))
+    motor.start(t)
+    motor.stop(end + 0.1)
+    for (let k = 0, at = 0.12; at < dur - 0.04; k++, at += Math.max(0.022, 0.07 - k * 0.006)) this.tock(t + at, 0.8)
+    this.noise(end, { freq: 120, type: 'lowpass', q: 0.8, gain: 0.95, dur: 0.08 })
+    this.noise(end, { freq: 1900, q: 2.5, gain: 0.14, dur: 0.02 })
+    this.noise(end + 0.035, { freq: 3200, q: 3, gain: 0.04, dur: 0.012 })
+  },
+  // a fax handshake from the other side: two answering tones and a warbling burst of carrier
+  fax(dur) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime
+    this.hum(t, { freqs: [[[0, 0.18], 1100]], gain: 0.02, attack: 0.01, hold: 0.16, dur: 0.03 })
+    this.hum(t + 0.24, { freqs: [[[0, 0.22], 2100]], gain: 0.016, attack: 0.01, hold: 0.2, dur: 0.03 })
+    this.noise(t + 0.5, { freq: 1800, q: 1.4, gain: 0.03, attack: 0.02, hold: Math.max(0.1, dur - 0.5), dur: 0.08, into: this.wobble(t + 0.5, t + dur + 0.2, 23, 0.6) })
+  },
+  pip(at = 0) {
+    if (!this.ready()) return
+    const t = this.ctx.currentTime + at
+    this.noise(t, { dur: 0.01, freq: 1700, q: 4, gain: 0.08 })
+    this.noise(t, { dur: 0.02, freq: 300, type: 'lowpass', q: 0.7, gain: 0.08 })
+  },
   key() {
     if (!this.ready()) return
     this.tock(this.ctx.currentTime, 1.2)

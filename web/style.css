@@ -23,7 +23,7 @@
   --ps: .34;
   --ui: "unifont", ui-monospace, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
-  --w: round(down, min(20px, calc((100vw - 120px) / 34), max(14px, calc((100vh - 452px) / var(--rows, 37)))), 1px);
+  --w: round(down, min(20px, calc((100vw - 120px) / 34), max(11px, calc((100vh - 452px) / var(--rows, 37)))), 1px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 .desk { min-height: 100vh; overflow-y: clip; display: flex; align-items: flex-start; justify-content: center; padding: 14px 16px 16px; background: radial-gradient(ellipse 70% 60% at 50% 20%, #1a1a19, var(--room) 75%); }
 .cabinet {
-  position: relative; display: flex; flex-direction: column; width: max(640px, calc(var(--w) * 34 + 100px)); min-height: calc(100vh - 30px); padding: 10px 10px 0;
+  position: relative; display: flex; flex-direction: column; width: max(640px, calc(var(--w) * 34 + 100px)); min-height: calc(100vh - 30px); padding: 10px 10px 0; zoom: var(--cab-zoom, 1);
   border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, #151515, #101010);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 1px 0 0 rgb(255 255 255 / .03), inset -1px 0 0 rgb(0 0 0 / .7), 0 2px 0 #050505, 0 40px 70px -24px #000, 0 12px 24px -8px rgb(0 0 0 / .8);
 }
@@ -82,14 +82,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6);
   transition: transform 30ms, box-shadow 30ms, background 30ms;
 }
-.key:hover { color: #fff; }
+.key:not(:disabled):hover { color: #fff; }
 .key:active, .key.down, .keys .key[aria-pressed="true"], #mute[aria-pressed="true"] {
-  transform: translateY(1px); background: linear-gradient(180deg, #1d1d1d, #191919);
+  transform: translateY(1px);
   box-shadow: inset 0 2px 3px rgb(0 0 0 / .6), inset 0 -1px 0 rgb(255 255 255 / .03), 0 0 0 #000;
 }
-.key:disabled { color: #55524d; cursor: default; }
-.key:disabled:active { transform: none; }
-.key:disabled svg { opacity: .5; }
+/* a key that can't act keeps its face, like a real one: it just doesn't travel */
+.key:disabled { cursor: default; }
+.key:disabled:active { transform: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .35), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
 
 .tkey { height: 58px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0 12px; }
 .tkey svg { width: 18px; height: 18px; }
@@ -126,7 +126,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 .mini { width: 40px; height: 32px; padding: 0; }
 .mini svg { width: 16px; height: 20px; overflow: visible; }
-#copy svg, #mute svg { width: 16px; height: 16px; }
+#copy svg, #mute svg, #reset svg, #view svg { width: 16px; height: 16px; }
+#reset { color: #f4e4d8; background: linear-gradient(180deg, #a52a1f, #84200f); box-shadow: inset 0 1px 0 rgb(255 200 180 / .28), inset 0 -3px 0 rgb(40 0 0 / .4), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
+#reset:not(:disabled):hover { color: #fff; }
+#reset:active, #reset.down { box-shadow: inset 0 2px 3px rgb(40 0 0 / .6), inset 0 -1px 0 rgb(255 200 180 / .06), 0 0 0 #000; }
+#reset:disabled:active { box-shadow: inset 0 1px 0 rgb(255 200 180 / .28), inset 0 -3px 0 rgb(40 0 0 / .4), 0 1px 0 #000, 0 2px 3px rgb(0 0 0 / .6); }
+.labeled.view { display: none; }
+#view svg { transition: transform .2s var(--ease); }
+#view.down svg { transform: rotate(180deg); }
 .pg { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .cd { fill: currentColor; fill-opacity: .16; stroke: currentColor; stroke-width: .8; stroke-opacity: .7; }
 .tp { stroke: var(--legend); stroke-width: 1.6; }
@@ -184,7 +191,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .leaving { position: absolute; z-index: 2; margin: 0; pointer-events: none; transform-origin: 50% 0; }
 .falling { position: absolute; z-index: 5; margin: 0; pointer-events: none; font-size: var(--w); transform-origin: 50% 0; }
 .loose { position: fixed; z-index: 60; margin: 0; pointer-events: none; font-size: var(--w); box-shadow: 0 2px 3px rgb(0 0 0 / .3), 0 30px 50px -16px rgb(0 0 0 / .85); }
-.scrim { position: fixed; inset: 0; z-index: 59; background: rgb(0 0 0 / .55); animation: dim .3s ease-out; }
+/* reading a sheet: the desk around it goes soft and a little dim, darkest at the edges, as eyes settle on a page */
+.scrim { position: fixed; inset: 0; z-index: 59; background: radial-gradient(ellipse 70% 75% at 50% 45%, rgb(0 0 0 / .12), rgb(0 0 0 / .42)); -webkit-backdrop-filter: blur(3px) saturate(.85); backdrop-filter: blur(3px) saturate(.85); animation: dim .3s ease-out; }
 .scrim.gone { opacity: 0; transition: opacity .3s; }
 @keyframes dim { from { opacity: 0; } }
 .floating { pointer-events: auto; cursor: grab; touch-action: none; outline: none; }
@@ -195,7 +203,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media screen and (max-width: 899px) {
   /* swiping up and down on a sheet scrolls the page; a sideways pull tears it */
   .hanging, .pile .card { touch-action: pan-y; }
-  :root { --w: round(down, calc((100vw - 40px) / 22.8), 1px); }
+  /* the sheet fits the width and, scrolled to the bottom, the height above the drawer */
+  :root { --w: round(down, max(11px, min(calc((100vw - 40px) / 22.8), calc((100svh - 92px) / var(--rows-n, 46)))), 1px); }
   body { overflow: auto; overflow-anchor: none; }
   .desk { padding: 8px 8px 0; min-height: 100svh; }
   .cabinet { width: 100%; height: auto; min-height: calc(100svh - 8px); padding: 6px 6px 0; }
@@ -222,10 +231,44 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .side { order: 2; padding: 10px; background: none; box-shadow: none; }
   .side:last-child, .plinth, .descriptor { display: none; }
   .tray { width: 100%; height: auto; margin-top: 0; background: none; box-shadow: none; clip-path: none; }
-  .tray::after { content: ""; position: absolute; z-index: 6; left: -1px; right: -1px; bottom: 0; height: 44px; border-radius: 2px 2px 0 0; pointer-events: none; background: var(--crinkle), linear-gradient(180deg, #262626, #191919); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 -10px 16px -6px rgb(0 0 0 / .85); }
-  .pile { position: static; display: flex; flex-direction: column; gap: 6px; padding-bottom: 30px; }
-  .pile .card.stub { position: static; width: auto; transform: none; filter: none; font-size: var(--w); padding: .5em .7em .6em; color: var(--paper-mut); opacity: .7; mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; -webkit-mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; }
+  .tray::after { display: none; }
+  /* the drawer: earlier sheets as one row of torn stubs, swiped sideways, newest first */
+  .pile { position: static; display: flex; gap: 6px; padding: 2px 6px 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .pile::-webkit-scrollbar { display: none; }
+  .pile:empty { display: none; }
+  .pile .card.stub { position: static; flex: none; width: auto; transform: none; filter: none; font-size: 16px; line-height: 16px; padding: 7px 12px 10px; white-space: nowrap; scroll-snap-align: start; touch-action: pan-x pan-y; color: var(--paper-mut); opacity: .75; mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; -webkit-mask: radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) 0 0 / 7px 100% repeat-x; }
+  .pile .card.stub b { font-weight: normal; color: var(--paper-ink); }
+  .pile .card.stub.open { opacity: 1; color: var(--paper-ink); }
   .pile .card.stub:hover, .pile .card.stub:focus-visible { transform: none; opacity: 1; }
+}
+
+/* the shredder under an open sheet on a phone: a slit in a satin lip, like the printer's own, that sheets go into */
+.binbar { display: none; }
+@media screen and (max-width: 899px) {
+  .binbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: block; padding-bottom: env(safe-area-inset-bottom); background: var(--crinkle), linear-gradient(180deg, var(--satin-hi), var(--satin)); box-shadow: 0 -1px 0 rgb(255 255 255 / .07), 0 -14px 28px rgb(0 0 0 / .65); transform: translateY(110%); transition: transform .22s var(--ease); }
+  .binbar.up { transform: none; }
+  .binbar .mouth { display: grid; justify-items: center; gap: 9px; width: 100%; padding: 0 0 16px; border: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .binbar .slit { display: block; width: min(calc(100% - 28px), calc(var(--w) * 22.8 + 28px)); height: 7px; border-radius: 0 0 2px 2px; background: #020202; box-shadow: inset 0 3px 3px #000, 0 1px 0 rgb(255 255 255 / .06); transition: height .12s var(--ease); }
+  .binbar .mouth.armed .slit, .binbar .mouth:active .slit { height: 11px; }
+  .binbar .mouth .leg { line-height: 1; }
+  .binbar .undo { position: absolute; right: 14px; bottom: calc(9px + env(safe-area-inset-bottom)); width: auto; padding: 0 12px; }
+  .binbar:not(.undoing) .undo { display: none; }
+}
+
+/* phones: the transport, print, link, mute, bin, view and count keys share one five-column grid, so the two rows
+   line up like the class keys above them: the second row takes one key's width each under sheet and print */
+@media screen and (max-width: 599px) {
+  .lower { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 8px; }
+  .lower > .group:nth-child(1) { grid-column: 1 / 3; }
+  .lower > .group:nth-child(2) { grid-column: 3 / 6; }
+  .lower .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .lower .mini { width: 100%; }
+  .cluster { display: contents; }
+  .cluster .labeled { align-items: stretch; text-align: center; }
+  .cluster .count { grid-column: 5; grid-row: 2; margin-left: 0; }
+  .labeled.view { display: flex; }
+  .cluster .drums { width: 100%; }
+  .cluster .drums { justify-content: center; }
 }
 
 @media screen and (max-width: 420px) {

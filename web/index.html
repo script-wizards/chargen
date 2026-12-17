@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>chargen</title>
-<meta name="description" content="Level 1 Old-School Essentials characters on typewriter-style sheets you can print.">
+<meta name="description" content="Roll level 1 D&amp;D characters and print them on one-page sheets.">
 <link rel="icon" href="favicon.png">
 <link rel="preload" href="fonts/unifont-chargen.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/grenze-gotisch-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
 <main class="desk" id="desk">
+  <aside class="rail l" aria-hidden="true">
+    <section class="unit bone" id="kb">
+      <div class="vfd dicebox" id="dicebox"></div>
+      <div class="ufoot"><span class="led" id="kb-in"></span><span class="maker">KNUCKLEBONES</span></div>
+    </section>
+    <section class="unit chassis maw" id="maw">
+      <div class="well throat"><i class="slit"></i></div>
+      <div class="ufoot"><span class="led" id="maw-led"></span><span class="maker">The Devourer</span></div>
+    </section>
+    <div class="catcher" id="maw-bin">
+      <svg class="shell" viewBox="0 0 228 270" preserveAspectRatio="none" aria-hidden="true">
+        <path class="back" d="M14 0L24 262H204L214 0Z"/>
+        <path class="floor" d="M24 262H204L213 270H15Z"/>
+        <path class="edge far" d="M14 0L24 262H204L214 0"/>
+        <path class="edge lit" d="M1 0L15 270"/>
+        <path class="edge dim" d="M227 0L213 270"/>
+        <path class="edge rim" d="M15 269.5H213"/>
+      </svg>
+      <div class="heap"></div>
+      <i class="glare"></i>
+    </div>
+  </aside>
   <div class="cabinet">
   <section class="machine" aria-label="chargen">
     <div class="face">
@@ -19,9 +43,9 @@
         <div class="group classes"><span class="glabel">class</span><div class="keybay well"><div class="keys" id="keys" role="group" aria-label="class"></div></div></div>
         <div class="lower">
           <div class="group"><span class="glabel">sheet</span><div class="row"><button type="button" class="key mini" id="rew" aria-label="previous card" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M11.5 6.5v11L4 12zM20 6.5v11L12.5 12z"/></svg></button><button type="button" class="key mini" id="ff" aria-label="next card" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12.5 6.5v11L20 12zM4 6.5v11L11.5 12z"/></svg></button></div></div>
-          <div class="group"><span class="glabel">print</span><div class="row" role="group" aria-label="print"><button type="button" class="key mini" data-print="1" aria-label="print one card per page" title="one per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="4" width="16" height="11"/><path class="tp" d="M4 4h16"/></svg></button><button type="button" class="key mini" data-print="2" aria-label="print two cards per page" title="two per page" aria-keyshortcuts="p"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="3" width="16" height="11"/><path class="tp" d="M4 3h16"/><rect class="cd" x="4" y="16" width="16" height="11"/><path class="tp" d="M4 16h16"/></svg></button><button type="button" class="key mini" data-print="4" aria-label="print four cards per page" title="four per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="3" y="3" width="8.5" height="11"/><path class="tp" d="M3 3h8.5"/><rect class="cd" x="12.5" y="3" width="8.5" height="11"/><path class="tp" d="M12.5 3h8.5"/><rect class="cd" x="3" y="16" width="8.5" height="11"/><path class="tp" d="M3 16h8.5"/><rect class="cd" x="12.5" y="16" width="8.5" height="11"/><path class="tp" d="M12.5 16h8.5"/></svg></button></div></div>
+          <div class="group prints"><span class="glabel">print</span><div class="row" role="group" aria-label="print"><button type="button" class="key mini" data-print="1" aria-label="print one card per page" title="one per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="4" width="16" height="11"/><path class="tp" d="M4 4h16"/></svg></button><button type="button" class="key mini" data-print="2" aria-label="print two cards per page" title="two per page" aria-keyshortcuts="p"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="3" width="16" height="11"/><path class="tp" d="M4 3h16"/><rect class="cd" x="4" y="16" width="16" height="11"/><path class="tp" d="M4 16h16"/></svg></button><button type="button" class="key mini" data-print="4" aria-label="print four cards per page" title="four per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="3" y="3" width="8.5" height="11"/><path class="tp" d="M3 3h8.5"/><rect class="cd" x="12.5" y="3" width="8.5" height="11"/><path class="tp" d="M12.5 3h8.5"/><rect class="cd" x="3" y="16" width="8.5" height="11"/><path class="tp" d="M3 16h8.5"/><rect class="cd" x="12.5" y="16" width="8.5" height="11"/><path class="tp" d="M12.5 16h8.5"/></svg></button></div></div>
           
-          <div class="cluster"><div class="labeled"><span class="leg">link</span><button type="button" class="key mini lamp" id="copy" aria-label="copy link to this card"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln-i" d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button></div><div class="labeled"><span class="leg">mute</span><button type="button" class="key mini lamp" id="mute" aria-label="mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button></div><div class="labeled count" aria-hidden="true"><span class="leg">count</span><span class="drums" id="count"><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span></span></div></div>
+          <div class="cluster"><div class="labeled"><span class="leg">link</span><button type="button" class="key mini lamp" id="copy" aria-label="copy link to this card"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln-i" d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button></div><div class="labeled"><span class="leg">mute</span><button type="button" class="key mini lamp" id="mute" aria-label="mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button></div><div class="labeled"><span class="leg">reset</span><button type="button" class="key mini" id="reset" aria-label="reset: shred every sheet on the machine" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5A7 7 0 1 1 5 14"/><path d="M5 4.5v5h5"/></svg></button></div><div class="labeled view"><span class="leg">view</span><button type="button" class="key mini" id="view" aria-label="scroll to the sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div><div class="labeled count" aria-hidden="true"><span class="leg">count</span><span class="drums" id="count"><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span><span class="wheel"><span class="reel"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></span></span></span></div></div>
         </div>
       </div>
       <div class="rollbay well"><button type="button" class="key tkey roll lamp" id="roll" aria-keyshortcuts="r"><span class="leg">roll</span><i class="rec" aria-hidden="true"></i></button></div>
@@ -35,11 +59,27 @@
   </div>
   <div class="plinth" aria-hidden="true"></div>
   </div>
+  <aside class="rail r" aria-hidden="true">
+    <section class="unit chassis" id="sm">
+      <div class="well meterwell"><svg class="meter-face" id="meter" viewBox="0 0 220 124"></svg></div>
+      <div class="vfd odds"><b id="sm-verdict"></b><span class="led" id="sm-doom"></span></div>
+    </section>
+    <section class="unit bone spool" id="spool">
+      <div class="hopper"><i class="back"></i><div class="stack" id="spool-stack"></div><i class="lip"></i></div>
+      <i class="slot"></i>
+      <div class="scan"><i class="rift"></i><i class="beam" id="spool-beam"></i></div>
+      <div class="rrow"><span class="vfd spool-n" id="spool-n">00</span><div class="row" role="group" aria-label="fax to your printer"><button type="button" class="key mini" data-fax="1" aria-label="fax one card per page" title="one per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="4" width="16" height="11"/><path class="tp" d="M4 4h16"/></svg></button><button type="button" class="key mini" data-fax="2" aria-label="fax two cards per page" title="two per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="4" y="3" width="16" height="11"/><path class="tp" d="M4 3h16"/><rect class="cd" x="4" y="16" width="16" height="11"/><path class="tp" d="M4 16h16"/></svg></button><button type="button" class="key mini" data-fax="4" aria-label="fax four cards per page" title="four per page"><svg viewBox="0 0 24 30" aria-hidden="true"><rect class="pg" x=".5" y=".5" width="23" height="29"/><rect class="cd" x="3" y="3" width="8.5" height="11"/><path class="tp" d="M3 3h8.5"/><rect class="cd" x="12.5" y="3" width="8.5" height="11"/><path class="tp" d="M12.5 3h8.5"/><rect class="cd" x="3" y="16" width="8.5" height="11"/><path class="tp" d="M3 16h8.5"/><rect class="cd" x="12.5" y="16" width="8.5" height="11"/><path class="tp" d="M12.5 16h8.5"/></svg></button></div></div>
+      <div class="ufoot"><span class="led" id="spool-led"></span><span class="maker">aetherfax</span></div>
+    </section>
+    <section class="unit brick" id="brick" aria-hidden="true"><i class="seam"></i><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="cap">20000 mAh</span></section>
+  </aside>
   <span class="sr" id="status" role="status"></span>
 </main>
 
 <div class="print" id="printout" aria-hidden="true"></div>
 
+<script type="module" src="desk.js"></script>
 <script type="module" src="app.js"></script>
+<script type="module" src="cables.js"></script>
 </body>
 </html>
